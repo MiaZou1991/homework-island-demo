@@ -184,11 +184,10 @@ function familySyncSummary(s){
 function familySyncMarkup(state){
  return `<strong data-tone="${state.key}">${state.label}</strong>${state.last?`<span>最近核对 ${e(state.last)}</span>`:''}${state.message?`<span>${e(state.message)}</span>`:''}`;
 }
-function parentFamilySettings(d){
+function parentFamilySettings(){
  const state=familySyncSummary(window.IslandSync?.getStatus?.()||{});
  const preview=ISLAND_PREVIEW?'?preview=1':'';
- return `<h1>家庭</h1>
- <div class="up-profile">${buddy(d)}<div class="up-family-profile"><h2>${e(d.kidName||'小岛主')}</h2><small>孩子资料</small></div>${button('编辑','profile','up-link','aria-label="编辑孩子姓名"')}</div>
+ return `<h1>家庭设置</h1>
  <section class="up-family-card"><h2>儿童端与设备</h2>
  <div class="up-family-actions"><a class="up-primary" href="./child.html${preview}">在这台设备打开儿童端</a>${button('授权另一台设备','child-device','up-secondary',ISLAND_PREVIEW?'disabled':'')}</div>
  <p>孩子第一次在另一台设备上使用时，需要授权一次。</p></section>
@@ -196,9 +195,7 @@ function parentFamilySettings(d){
  <div class="up-family-actions">${button('重新检查','sync-now','up-secondary')}${button('处理同步冲突','sync-details','up-secondary',state.key==='conflict'?'':'hidden')}${button('导出备份','export','up-secondary')}</div>
  <p data-family-backup>${state.source}</p></section>
  <section class="up-family-card up-family-links"><h2>家长账号</h2>
- <div class="up-family-actions"><a class="up-secondary" href="./parent-password.html">更改密码</a>${button('退出家长账号','parent-signout','up-link',ISLAND_PREVIEW?'disabled':'')}</div></section>
- <section class="up-family-card up-family-links"><h2>学习与奖励</h2>
- ${familyRow('学习回顾','近期学习记录与日周月统计','report')}${familyRow('奖励与积分管理','家庭奖励、兑现和积分记录','reward')}</section>`;
+ <div class="up-family-actions"><a class="up-secondary" href="./parent-password.html">更改密码</a>${button('退出家长账号','parent-signout','up-link',ISLAND_PREVIEW?'disabled':'')}</div></section>`;
 }
 function updateFamilySync(){
  const summary=root?.querySelector('[data-family-sync]');
@@ -220,7 +217,7 @@ async function openDeviceInvite(buttonElement){
  buttonElement.disabled=true;
  try{
   const {token,expiresAt}=await window.IslandSync.inviteChild();
-  if(ui.route!=='family'||ui.legacy)return;
+  if(ui.route!=='family-settings'||ui.legacy||!buttonElement.isConnected)return;
   const dialog=modal(inviteMarkup(token,expiresAt));
   const copy=dialog.querySelector('[data-up="copy-device"]');
   copy.dataset.expires=String(expiresAt);
@@ -248,7 +245,14 @@ async function checkFamilySync(buttonElement){
  catch(_){showToast('暂时无法核对云端记录');}
  finally{buttonElement.disabled=false;buttonElement.textContent='重新检查';}
 }
-function family(d){if(!child)return parentFamilySettings(d);return `<div class="up-eyebrow">陪伴，也有自己的节奏</div><h1>${child?'我的资料':'我们的家庭'}</h1><div class="up-profile">${buddy(d)}<div><div class="up-profile-name"><h2>${e(d.kidName||'小岛主')}</h2>${button('编辑','profile','up-link','aria-label="编辑孩子姓名"')}</div><p>${e(d.kidMood||'一起把每一天，过成喜欢的样子。')}</p></div></div>${[['report','学习回顾','近期学习记录与日周月统计'],['reward','奖励与积分管理','自定义家庭奖励、兑现和加扣分'],['cloud','家庭云端数据',window.IslandSync?.getStatus?.()?.message||'同步状态尚未确认']].map(([a,n,s])=>`<button class="up-row" data-up="${a}"><span class="up-row-main"><b>${n}</b><small>${s}</small></span><span class="up-chevron">›</span></button>`).join('')}${child||ISLAND_PREVIEW?'':`<button class="up-row" data-up="child-device"><span class="up-row-main"><b>授权孩子设备</b><small>首次使用时生成一次性授权码</small></span><span class="up-chevron" aria-hidden="true">›</span></button><a class="up-row" href="./parent-password.html"><span class="up-row-main"><b>设置／重置家长密码</b><small>通过已验证的家长邮箱设置密码</small></span><span class="up-chevron" aria-hidden="true">›</span></a>`}`; }
+function family(d){
+ const profile=`<div class="up-profile">${buddy(d)}<div><div class="up-profile-name"><h2>${e(d.kidName||'小岛主')}</h2>${button('编辑','profile','up-link','aria-label="编辑孩子姓名"')}</div><p>${e(d.kidMood||'一起把每一天，过成喜欢的样子。')}</p></div></div>`;
+ const learning=familyRow('学习回顾','近期学习记录与日周月统计','report')+familyRow('奖励与积分管理',child?'自定义家庭奖励、兑现和加扣分':'家庭奖励、兑现和积分记录','reward');
+ const extra=child
+  ?familyRow('家庭云端数据',e(window.IslandSync?.getStatus?.()?.message||'同步状态尚未确认'),'cloud')
+  :familyRow('家庭设置','设备授权、同步备份、家长账号','family-settings');
+ return `<div class="up-eyebrow">陪伴，也有自己的节奏</div><h1>${child?'我的资料':'我们的家庭'}</h1>${profile}${learning}${extra}`;
+}
 function cloudPage(){
  const s=window.IslandSync?.getStatus?.()||{cloudRecord:'unknown',current:'unknown',message:'同步状态尚未确认'};
  const record=s.cloudRecord==='yes'?'有有效记录':s.cloudRecord==='no'?'暂无记录':'尚未确认';
@@ -293,10 +297,10 @@ function legacy(view,keepStack=false){
  const backName={today:'今天',plan:child?'计划':'安排',island:'我们的岛',family:'家庭',reward:'奖励与积分管理',review:'确认完成',classes:'固定课表'}[origin]||'上一页';
  const up=document.createElement('div');up.className='up-legacy-back';up.append(Object.assign(document.createElement('button'),{textContent:'‹ 返回'+backName,onclick:()=>ui.legacyStack?.length?legacy(ui.legacyStack.pop(),true):navigate(ui.route)}));target?.prepend(up);paintChrome();window.scrollTo({top:0,behavior:'instant'});
 }
-function paintChrome(d=data()){if(!ready)return;let route=ui.route;header.querySelector('.up-header-points').textContent=(ISLAND_PREVIEW?'预览 · ':'')+d.points+' 积分';nav.innerHTML=(child?[['today','今日任务','clipboard'],['plan','小岛日程','calendar'],['island','我们的岛','house']]:[['today','今天','clipboard'],['plan','安排','backpack'],['family','家庭','house']]).map(([r,n,im])=>button((child?`<span class="tf-tab-art tf-library-tab" style="--tf-cell:${im==='clipboard'?1:im==='calendar'?2:0}" aria-hidden="true"></span>`:image(im))+`<span>${n}</span>`,r,(child?'up-nav-item tf-image-tab tf-nav-'+r:'up-nav-item'),`aria-label="${n}" aria-current="${r===route||r==='today'&&route==='journal'||r==='island'&&['mates','room'].includes(route)?'page':'false'}"`)).join('');}
+function paintChrome(d=data()){if(!ready)return;let route=ui.route;header.querySelector('.up-header-points').textContent=(ISLAND_PREVIEW?'预览 · ':'')+d.points+' 积分';nav.innerHTML=(child?[['today','今日任务','clipboard'],['plan','小岛日程','calendar'],['island','我们的岛','house']]:[['today','今天','clipboard'],['plan','安排','backpack'],['family','家庭','house']]).map(([r,n,im])=>button((child?`<span class="tf-tab-art tf-library-tab" style="--tf-cell:${im==='clipboard'?1:im==='calendar'?2:0}" aria-hidden="true"></span>`:image(im))+`<span>${n}</span>`,r,(child?'up-nav-item tf-image-tab tf-nav-'+r:'up-nav-item'),`aria-label="${n}" aria-current="${r===route||r==='family'&&route==='family-settings'||r==='today'&&route==='journal'||r==='island'&&['mates','room'].includes(route)?'page':'false'}"`)).join('');}
 function topRoutes(){return child?['today','plan','island']:['today','plan','family'];}
 function backLink(){const route=ui.subpageOrigin||(child?'island':'family'),name={today:'今天',plan:child?'计划':'安排',island:'我们的岛',family:'家庭'}[route]||'上一页';return button('‹ 返回'+name,'back','up-page-back',`aria-label="返回${name}"`);}
-function render(){if(!ready)return;const d=data();if(!DemoCore.homeworkProgress(d).complete)ui.roomEdit=false;paintChrome(d);if(ui.legacy)return;document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));root.classList.add('on');const pages={today,plan,recurring,island,mates,room,family,journal,report,cloud:cloudPage};root.dataset.route=ui.route;root.innerHTML=(topRoutes().includes(ui.route)?'':backLink())+(pages[ui.route]||today)(d);}
+function render(){if(!ready)return;const d=data();if(!DemoCore.homeworkProgress(d).complete)ui.roomEdit=false;paintChrome(d);if(ui.legacy)return;document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));root.classList.add('on');const pages={today,plan,recurring,island,mates,room,family,'family-settings':parentFamilySettings,journal,report,cloud:cloudPage};root.dataset.route=ui.route;root.innerHTML=(topRoutes().includes(ui.route)?'':backLink())+(pages[ui.route]||today)(d);}
 function navigate(route){document.getElementById('up-dialog')?.close();if(topRoutes().includes(route))ui.subpageOrigin=null;else if(topRoutes().includes(ui.route))ui.subpageOrigin=ui.route;ui.legacy=null;ui.legacyStack=[];ui.route=route;if(route==='today')ui.date=todayStr();render();window.scrollTo({top:0,behavior:'instant'});}
 function after(){if(!ready)return;try{if(!child)renderParent();}catch(err){console.warn(err);}if(ui.legacy){const old=ui.legacy;document.querySelectorAll('.up-legacy-back').forEach(x=>x.remove());legacy(old,true);}else render();}
 // Keep exported editing and reporting functions, replacing only settlement and navigation.
@@ -336,6 +340,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-up]');if
  if(a==='today-mood'){const day=todayStr(),entry=d.journalEntries.find(x=>x.date===day);journalEditor(day,{day,mood:b.dataset.mood,text:entry?.text||''});return;}
  if(a==='journal-mood'){const draft=ui.journalDraft;if(!draft)return;draft.text=document.getElementById('up-journal-text').value;draft.mood=draft.mood===b.dataset.mood?'':b.dataset.mood;journalEditor(draft.day,draft);return;}
  if(a==='journal-save'){const draft=ui.journalDraft;if(!draft)return;draft.text=document.getElementById('up-journal-text').value;try{DemoCore.saveJournal(d,{day:draft.day,mood:draft.mood,text:draft.text});saveData(d);ui.journalDraft=null;document.getElementById('up-dialog')?.close();render();showToast('这段小记录，已经好好保存了。');}catch(err){document.getElementById('up-journal-error').textContent=err.message;}return;}
+ if(a==='family-settings'&&!child){navigate('family-settings');return;}
  if(a==='back'){navigate(ui.subpageOrigin||(child?'island':'family'));return;}
  if(['today','plan','island','mates','room','family','journal','report','cloud'].includes(a)){navigate(a);return;}
  if(['achieve','shop','reward','classes','review'].includes(a)){document.getElementById('up-dialog')?.close();legacy(a);return;}
@@ -392,7 +397,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-up]');if
 
 });
 document.addEventListener('input',ev=>{if(ev.target.id==='up-journal-text'){ui.journalDraft.text=ev.target.value;document.getElementById('up-journal-count').textContent=ev.target.value.length;document.getElementById('up-journal-error').textContent='';}});
-window.addEventListener('island-sync-state',()=>{if(!ready)return;if(ui.route==='family'&&!ui.legacy){if(child)render();else updateFamilySync();}if(ui.route==='cloud'&&!ui.legacy)render();if(ui.legacy==='settings'&&!child)renderParentSettings(data());});
+window.addEventListener('island-sync-state',()=>{if(!ready)return;if(ui.route==='family-settings'&&!ui.legacy)updateFamilySync();if(ui.route==='family'&&child&&!ui.legacy)render();if(ui.route==='cloud'&&!ui.legacy)render();if(ui.legacy==='settings'&&!child)renderParentSettings(data());});
 window.addEventListener('island-family-data-updated',()=>{if(!ready)return;if(ui.legacy)legacy(ui.legacy,true);else render();});
 document.addEventListener('change',ev=>{if(ev.target.id==='up-review-toggle'){const d=data(),h=d.homework.find(x=>x.id===ev.target.dataset.id);if(h){h.requireReview=ev.target.checked;saveData(d);}}});
 document.addEventListener('DOMContentLoaded',()=>{

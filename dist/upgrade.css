@@ -137,8 +137,6 @@
 
 
 /* Parent family settings */
-.up-family-profile{flex:1;min-width:0}
-.up-family-profile small{font-size:12px;color:var(--up-muted)}
 .up-family-card{margin:13px 0;padding:16px;background:var(--up-paper);border:1px solid var(--up-line);border-radius:17px}
 .up-family-card>h2{margin-bottom:9px}
 .up-family-card>p{margin-top:8px;color:var(--up-muted);font-size:12px}
@@ -150,6 +148,5 @@
 .up-family-status strong{padding:4px 9px;border-radius:8px;background:#f2ecd9;color:#795f3b;font-size:12px}
 .up-family-status strong[data-tone="synced"]{background:#e8efd9;color:#3f6034}
 .up-family-status strong[data-tone="conflict"]{background:#fce5d6;color:#8e4932}
-.up-family-links .up-row{margin:5px 0 0}
 .up-family-token{display:grid;gap:7px;margin:14px 0;font-size:13px;color:var(--up-ink)}
 .up-family-token input{width:100%;min-width:0;padding:10px;border:1px solid var(--up-line);border-radius:8px;background:var(--up-paper);font:14px monospace;color:var(--up-ink)}
