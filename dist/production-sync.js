@@ -3,9 +3,8 @@
   'use strict';
   if (typeof ISLAND_PREVIEW !== 'undefined' && ISLAND_PREVIEW) return;
   const mode = document.body.dataset.mode;
-  const originalSave = saveData;
   const originalGet = getData;
-  let memorySnapshot, cacheAvailable = true;
+  let memorySnapshot, snapshotRevision;
   getData = () => memorySnapshot ? { ...createDefaultData(), ...JSON.parse(JSON.stringify(memorySnapshot)) } : originalGet();
   let client, user, role = mode, revision, pending, activeSync, blocked = false, gate;
   let storageKey = 'kaixin_production_locked';
@@ -38,8 +37,16 @@
 
   function remember(next) {
     const key = storageKey + ':pending';
-    if (next) localStorage.setItem(key, JSON.stringify(next));
-    else localStorage.removeItem(key);
+    if (next) {
+      const serialized = JSON.stringify(next);
+      try { localStorage.setItem(key, serialized); }
+      catch (error) {
+        if (error.name !== 'QuotaExceededError') throw error;
+        // The cloud snapshot is already in memory. Reclaim only its old read cache.
+        localStorage.removeItem(storageKey);
+        localStorage.setItem(key, serialized);
+      }
+    } else localStorage.removeItem(key);
     pending = next;
   }
 
@@ -55,18 +62,9 @@
   }
 
   function apply(remote) {
-    const serialized = JSON.stringify(remote.payload);
-    let changed = true;
-    try {
-      changed = localStorage.getItem(storageKey) !== serialized || Boolean(memorySnapshot);
-      if (changed) localStorage.setItem(storageKey, serialized);
-      memorySnapshot = undefined;
-      cacheAvailable = true;
-    } catch (_) {
-      memorySnapshot = remote.payload;
-      cacheAvailable = false;
-    }
-    revision = remote.revision;
+    const changed = snapshotRevision !== remote.revision || Boolean(pending?.payload);
+    memorySnapshot = remote.payload;
+    snapshotRevision = revision = remote.revision;
     if (changed) {
       refreshCurrentView();
       if (mode === 'parent') window.dispatchEvent(new Event('island-family-data-updated'));
@@ -115,7 +113,7 @@
       const remote = await readCloud();
       if (!pending) {
         apply(remote);
-        report('synced', cacheAvailable ? '云端数据已同步' : '云端数据已读取，本机存储不可用');
+        report('synced', '云端数据已同步');
       }
     } catch (error) {
       if (['conflict', 'review_required', 'not_found_or_duplicate'].includes(error.code)) {
@@ -164,19 +162,15 @@
 
   saveData = data => {
     if (!user || mode !== 'parent' || !Number.isSafeInteger(revision)) return false;
-    if (!cacheAvailable) { showToast('本机存储不可用，当前只能查看云端记录'); return false; }
     const payload = JSON.parse(JSON.stringify(data));
     try {
       remember({ base: pending?.base ?? revision, payload });
     } catch (_) {
-      showToast('无法保存待同步修改，请保留当前页面');
+      showToast('本机无法保存待同步修改，本次未保存');
       return false;
     }
-    try { originalSave(data); }
-    catch (_) {
-      memorySnapshot = payload;
-      cacheAvailable = false;
-    }
+    memorySnapshot = payload;
+    snapshotRevision = undefined;
     report('pending', blocked ? '本机修改已保留，请处理同步冲突' : '本机已保存，等待同步');
     sync();
     return true;
@@ -205,22 +199,16 @@
     try { pending = readPending(); }
     catch (error) {
       if (error instanceof SyntaxError) throw new Error('pending_cache_invalid');
-      cacheAvailable = false;
     }
     if (!pending) apply(remote);
     else {
-      if (pending.payload) {
-        try { localStorage.setItem(storageKey, JSON.stringify(pending.payload)); }
-        catch (_) {
-          memorySnapshot = pending.payload;
-          cacheAvailable = false;
-        }
-      } else apply(remote);
+      if (pending.payload) memorySnapshot = pending.payload;
+      else apply(remote);
       revision = remote.revision;
       refreshCurrentView();
       report('pending', '正在核对本机待同步修改');
     }
-    if (!pending) report('synced', cacheAvailable ? '云端数据已同步' : '云端数据已读取，本机存储不可用');
+    if (!pending) report('synced', '云端数据已同步');
     client = connection;
     role = expectedRole;
     user = data.user;
