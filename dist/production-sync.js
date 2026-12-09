@@ -230,7 +230,7 @@
     const code = error?.code || error?.message;
     if (code === 'invalid_credentials') return '邮箱或密码不正确，可点「忘记密码」重新设置。';
     if (code === 'email_not_confirmed') return '邮箱尚未验证，请先完成邮箱验证。';
-    if (code === 'login_required' || error?.name === 'AuthSessionMissingError')
+    if (needsEntryForm(error) && !['unauthorized', 'unavailable_or_unauthorized'].includes(code))
       return mode === 'parent' ? '请用家长邮箱和密码登录。' : '请家长为这台设备完成一次授权。';
     if (code === 'anonymous_provider_disabled') return '儿童设备授权服务尚未启用，请联系家长。';
     if (['invalid_invite', 'already_bound'].includes(code)) return '授权码无效或已使用，请家长重新生成。';
@@ -249,17 +249,13 @@
     }
     gate = document.createElement('dialog');
     gate.style.cssText = 'max-width:360px;width:90%;padding:24px;border:0;border-radius:20px;background:#fffaf0;color:#50442c';
-    gate.innerHTML = '<form><h2>开心岛</h2><p role="status">正在验证设备…</p>'
-      + (mode === 'child' ? '<label>家长授权码 <input name="token" autocomplete="off" autocapitalize="off" required></label><br><a href="./parent.html">家长登录</a><br><br>'
-      : '<label>授权邮箱 <input type="email" name="email" autocomplete="username" required></label><br><br>'
-      + '<label>密码 <input type="password" name="password" autocomplete="current-password" required></label><br><a href="./parent-password.html">忘记密码</a><br><br>')
-      + '<button type="submit">进入开心岛</button> <button type="button">重新连接</button></form>';
+    gate.innerHTML = '<h2 tabindex="-1" autofocus>开心岛</h2><p role="status">正在验证设备…</p>'
+      + '<button type="button">重新连接</button>';
     gate.addEventListener('cancel', event => event.preventDefault());
     document.body.append(gate);
     gate.showModal();
-    const form = gate.querySelector('form');
-    const message = form.querySelector('[role="status"]');
-    form.querySelector('button[type="button"]').onclick = () => location.reload();
+    const message = gate.querySelector('[role="status"]');
+    gate.querySelector('button').onclick = () => location.reload();
     if (!window.supabase?.createClient) {
       try {
         await new Promise((resolve, reject) => {
@@ -276,6 +272,34 @@
       auth: { storageKey: 'kaixin-production-session-' + kind, persistSession: true, detectSessionInUrl: false }
     });
     client = clientFor(mode);
+    try { await enter(); }
+    catch (error) {
+      if (mode === 'child' && needsEntryForm(error)) {
+        try { await enter(clientFor('parent'), 'parent'); return; }
+        catch (parentError) {
+          if (!needsEntryForm(parentError)) error = parentError;
+        }
+      }
+      message.textContent = explainEntry(error);
+      if (needsEntryForm(error)) addEntryForm(message);
+    }
+  }
+
+  function needsEntryForm(error) {
+    const code = error?.code || error?.message;
+    return error?.name === 'AuthSessionMissingError'
+      || ['login_required', 'session_not_found', 'session_expired', 'refresh_token_not_found',
+          'refresh_token_already_used', 'unavailable_or_unauthorized', 'unauthorized'].includes(code);
+  }
+
+  function addEntryForm(message) {
+    const form = document.createElement('form');
+    form.innerHTML = mode === 'child'
+      ? '<label>家长授权码 <input name="token" autocomplete="off" autocapitalize="off" required></label><br><a href="./parent.html">家长登录</a><br><br>'
+      : '<label>授权邮箱 <input type="email" name="email" autocomplete="username" required></label><br><br>'
+      + '<label>密码 <input type="password" name="password" autocomplete="current-password" required></label><br><a href="./parent-password.html">忘记密码</a><br><br>';
+    form.insertAdjacentHTML('beforeend', '<button type="submit">进入开心岛</button>');
+    message.after(form);
     form.onsubmit = async event => {
       event.preventDefault();
       const button = form.querySelector('button[type="submit"]');
@@ -302,20 +326,7 @@
       } catch (error) { message.textContent = explainEntry(error); }
       finally { button.disabled = false; }
     };
-    const submit = form.querySelector('button[type="submit"]');
-    submit.disabled = true;
-    try { await enter(); }
-    catch (error) {
-      if (mode === 'child' && ['AuthSessionMissingError', 'login_required', 'unavailable_or_unauthorized', 'unauthorized'].some(
-        code => [error.name, error.message, error.code].includes(code)
-      )) {
-        try { await enter(clientFor('parent'), 'parent'); return; }
-        catch (parentError) {
-          if (parentError.message === 'pending_cache_invalid') error = parentError;
-        }
-      }
-      message.textContent = explainEntry(error);
-    } finally { submit.disabled = false; }
+
   }
 
   window.IslandSync = {
