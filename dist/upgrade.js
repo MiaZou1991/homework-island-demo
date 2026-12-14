@@ -130,7 +130,7 @@ function hdToday(d){
  const homework=tasks.slice(0,2).map(it=>{const parts=tfHomeworkParts(it.hw.content);const detail=parts?`<div class="tf-task-steps" aria-label="练习步骤">${parts.steps.map((step,i)=>`<div class="tf-step"><span class="tf-step-head"><span class="tf-step-num">${i+1}</span>${e(step.name)}</span><small class="tf-step-detail">${e(step.detail)}</small></div>`).join('')}</div>`:'';return `<div class="tf-task ${it.done?'is-done':''} ${parts?'has-steps':''}"><button class="tf-task-main" data-up="task" data-id="${attr(it.id)}" aria-label="${attr(it.hw.subject||'作业')}：${attr(it.hw.content)}"><span class="tf-subject" data-subject="${attr(it.hw.subject)}">${hdSubject(it.hw.subject)||e((it.hw.subject||'作业').slice(0,1))}</span><span><b>${e(it.hw.subject||'作业')}</b><small>${e(parts?parts.intro||'完成以下练习':it.hw.content)}</small></span></button>${it.hw.pendingApproval?'<span class="tf-pending">待确认</span>':button(it.done?'✓':'',it.done?'undo':'complete','tf-check',`data-id="${attr(it.id)}" aria-label="${it.done?'撤销完成':'完成'}${attr(it.hw.content)}" aria-pressed="${it.done}"`)}${detail}</div>`;}).join('');
  const courseBring=FamilySchedule.packingItems(packing?[packing]:[]);
  const reference=typeof ISLAND_REFERENCE_PREVIEW!=='undefined'&&ISLAND_REFERENCE_PREVIEW;
- return `<div class="tf-today"><section class="tf-hero" aria-label="今日任务小岛">${reference?'<div class="tf-status" aria-hidden="true"><span>9:41</span><span>▂▃▅ ▰</span></div>':''}<header class="tf-top"><a class="tf-brand" href="${ISLAND_PREVIEW?'child.html?preview=1'+(reference?'&design=original':''):'child.html'}" aria-label="开心岛首页"><img class="tf-wordmark" src="assets/brand/kaixin-logo-final.webp" alt="开心岛"></a><button type="button" data-up="shop" class="tf-points" aria-label="${d.points} 积分，查看奖励兑换">${todayIcon('star')}<b>${d.points}</b></button></header></section>
+ return `<div class="tf-today"><section class="tf-hero" aria-label="今日任务小岛">${reference?'<div class="tf-status" aria-hidden="true"><span>9:41</span><span>▂▃▅ ▰</span></div>':''}<header class="tf-top"><a class="tf-brand" href="${ISLAND_PREVIEW?'child.html?preview=1'+(reference?'&design=original':''):'child.html'}" aria-label="开心岛首页"><img class="tf-wordmark" src="assets/brand/kaixin-logo-final.webp" alt="开心岛"></a>${ISLAND_PREVIEW?'':'<a href="./parent.html" style="position:relative;z-index:4;pointer-events:auto;background:#fff9ebdf;border-radius:20px;color:#64482c;padding:7px 10px;font-size:14px;white-space:nowrap">家长端 ↗</a>'}<button type="button" data-up="shop" class="tf-points" aria-label="${d.points} 积分，查看奖励兑换">${todayIcon('star')}<b>${d.points}</b></button></header></section>
  <div class="tf-panels"><div class="tf-homework-wrap"><button type="button" class="tf-companion-spot" data-up="mate-picker" aria-label="更换陪伴伙伴，当前${attr(companion(d).name)}">${buddy(d,"tf-companion-art")}</button><section class="tf-card tf-homework" aria-label="今日作业"><div class="tf-card-head">${todayIcon('homework')}<h1>今日作业</h1><span class="tf-progress">${complete}<small>/${tasks.length}</small></span>${button('查看全部 ›','all-tasks','tf-all')}</div><div class="tf-task-list">${homework||'<p class="tf-empty">今天还没有作业安排</p>'}</div><div class="tf-quick-actions">${button(todayIcon('mood')+'<b>记心情</b><span>›</span>','journal-edit','tf-quick','aria-label="记心情"')}${button(todayIcon('companions')+'<b>陪伴伙伴</b><span>›</span>','mate-picker','tf-quick','aria-label="陪伴伙伴"')}</div></section></div>
  ${packing?`<button class="tf-reminder ${courseBring.length?'':'tf-course-only'}" data-up="class" data-id="${attr(packing.id)}" aria-label="${attr(pack.start)} ${attr(pack.name)} ${courseBring.length?'携带提醒':'课程提醒'}"><span class="tf-course-icon">${todayIcon('course')}</span><span class="tf-course-copy"><time>${e(pack.start||'待定')}</time><b>${e(pack.name)}</b></span>${courseBring.length?`<span class="tf-reminder-divider"></span><span class="tf-bring-icon" aria-hidden="true"><img class="tf-backpack-art" src="assets/hd/course/backpack.webp" alt=""></span><span class="tf-bring-copy"><b>记得携带</b><small>${e(courseBring.join(' · '))}</small></span>`:''}<span class="tf-chevron" aria-hidden="true">›</span></button>`:`<button class="tf-reminder tf-no-course" data-up="plan">${todayIcon('course')}<span>今天没有课程提醒</span><span class="tf-chevron">›</span></button>`}</div></div>`;
 }
@@ -189,8 +189,8 @@ function parentFamilySettings(){
  const preview=ISLAND_PREVIEW?'?preview=1':'';
  return `<h1>家庭设置</h1>
  <section class="up-family-card"><h2>儿童端与设备</h2>
- <div class="up-family-actions"><a class="up-primary" href="./child.html${preview}">在这台设备打开儿童端</a>${button('授权另一台设备','child-device','up-secondary',ISLAND_PREVIEW?'disabled':'')}</div>
- <p>孩子第一次在另一台设备上使用时，需要授权一次。</p></section>
+ <div class="up-family-actions"><a class="up-primary" href="./child.html${preview}">切换到儿童端</a></div>
+ <p>新设备用同一个家长账号登录一次，切回家长端只需答一道加法题。</p></section>
  <section class="up-family-card"><h2>数据同步与备份</h2><div class="up-family-status" data-family-sync aria-live="polite">${familySyncMarkup(state)}</div>
  <div class="up-family-actions">${button('重新检查','sync-now','up-secondary')}${button('处理同步冲突','sync-details','up-secondary',state.key==='conflict'?'':'hidden')}${button('导出备份','export','up-secondary')}</div>
  <p data-family-backup>${state.source}</p></section>
@@ -205,30 +205,6 @@ function updateFamilySync(){
  if(summary.innerHTML!==next)summary.innerHTML=next;
  root.querySelector('[data-up="sync-details"]').hidden=state.key!=='conflict';
  root.querySelector('[data-family-backup]').textContent=state.source;
-}
-function inviteMarkup(code, expiresAt){
- const time=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}).format(expiresAt);
- return `<h1>授权另一台设备</h1><p class="up-muted">在孩子的设备打开儿童端，粘贴授权码。此码 ${e(time)} 前有效，仅可使用一次。</p>
- <label class="up-family-token">一次性授权码 <input data-family-token readonly value="${attr(code)}"></label>
- ${button('复制授权码','copy-device','up-primary')}`;
-}
-async function openDeviceInvite(buttonElement){
- if(!window.IslandSync?.inviteChild)return;
- buttonElement.disabled=true;
- try{
-  const {token,expiresAt}=await window.IslandSync.inviteChild();
-  if(ui.route!=='family-settings'||ui.legacy||!buttonElement.isConnected)return;
-  const dialog=modal(inviteMarkup(token,expiresAt));
-  const copy=dialog.querySelector('[data-up="copy-device"]');
-  copy.dataset.expires=String(expiresAt);
- }catch(_){showToast('暂时无法生成授权码，请稍后重试');}
- finally{buttonElement.disabled=false;}
-}
-async function copyDeviceInvite(buttonElement){
- if(Date.now()>=Number(buttonElement.dataset.expires)){showToast('授权码已过期，请重新生成');return;}
- const input=buttonElement.closest('dialog').querySelector('[data-family-token]');
- try{await navigator.clipboard.writeText(input.value);showToast('授权码已复制');}
- catch(_){input.focus();input.select();showToast('请复制已选中的授权码');}
 }
 async function exitParent(buttonElement){
  if(!window.IslandSync?.signOutParent||!confirm('退出这台设备上的家长账号？'))return;
@@ -250,7 +226,7 @@ function family(d){
  const learning=familyRow('学习回顾','近期学习记录与日周月统计','report')+familyRow('奖励与积分管理',child?'自定义家庭奖励、兑现和加扣分':'家庭奖励、兑现和积分记录','reward');
  const extra=child
   ?familyRow('家庭云端数据',e(window.IslandSync?.getStatus?.()?.message||'同步状态尚未确认'),'cloud')
-  :familyRow('家庭设置','设备授权、同步备份、家长账号','family-settings');
+  :familyRow('家庭设置','切换视角、同步备份、家长账号','family-settings');
  return `<div class="up-eyebrow">陪伴，也有自己的节奏</div><h1>${child?'我的资料':'我们的家庭'}</h1>${profile}${learning}${extra}`;
 }
 function cloudPage(){
@@ -353,8 +329,6 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-up]');if
  if(a==='class'){const c=d.classes.find(x=>x.id===id);if(c){modal(`<div class="up-eyebrow">课程与准备</div><h1>${e(c.name)}</h1><div id="up-course-content"></div>${!child?button('编辑课程','edit-class','up-secondary',`data-id="${attr(id)}"`):''}`);const it=dayItems(d).find(x=>x.kind==='class'&&x.id===id)||{cls:c,date:ui.date,checkin:classCheckin(d,id,ui.date),done:!!classCheckin(d,id,ui.date)?.done};document.getElementById('up-course-content').innerHTML=renderTlClass({...it,date:ui.date},mode);}return;}
  if(a==='event'){const v=d.events.find(x=>x.id===id);if(v){modal(`<div class="up-eyebrow">${v.owner==='child'?'自己安排的':'家长安排'}</div><h1>${e(v.title)}</h1><div id="up-event-content"></div>${(!child||v.owner==='child'?button('编辑日程','edit-event','up-secondary',`data-id="${attr(id)}"`):'')}`);document.getElementById('up-event-content').innerHTML=renderTlEvent({ev:v,date:ui.date,done:v.done},mode);}return;}
  if(a==='family-code'){window.openFamilyCodeDialog?.();return;}
- if(a==='child-device'){openDeviceInvite(b);return;}
- if(a==='copy-device'){copyDeviceInvite(b);return;}
  if(a==='parent-signout'){exitParent(b);return;}
  if(a==='sync-details'){window.IslandSync?.openPanel?.();return;}
  if(a==='sync-now'){window.IslandSync?.pull?.().catch(()=>showToast('云端暂时不可用，请稍后重试'));return;}
