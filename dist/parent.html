@@ -54,7 +54,7 @@
         </div>
         <div class="hud">
             <span class="kid-chip" onclick="openSyncPanel()" title="家庭同步">
-                <img src="assets/cut/icon_coin.png" alt="">
+                <img src="assets/characters/icon_coin.png" alt="">
                 <b id="kid-points">0</b>
                 <i>分</i>
             </span>
@@ -564,7 +564,21 @@
     </div>
 
 <canvas id="confetti-canvas" class="confetti-canvas"></canvas>
-<script async src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+window.Tesseract = {
+  createWorker: async function lazyWorker(...args) {
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.append(script);
+    });
+    if (window.Tesseract.createWorker === lazyWorker) throw Error('OCR unavailable');
+    return window.Tesseract.createWorker(...args);
+  }
+};
+</script>
 
 <script>window.__ISLAND_BUILD__ = '20261018-demo-integrated';</script>
 
@@ -574,7 +588,7 @@
 <script src="v2-reminders.js?v=20261025hd1"></script>
 <script src="family-schedule.js?v=20261108"></script>
 <script src="upgrade.js?v=20261214-1"></script>
-<script src="production-sync.js?v=20261214-1"></script>
+<script src="production-sync.js?v=20261214-2"></script>
 </body>
 </html>
 
