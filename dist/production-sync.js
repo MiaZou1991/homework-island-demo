@@ -3,10 +3,9 @@
   'use strict';
   if (typeof ISLAND_PREVIEW !== 'undefined' && ISLAND_PREVIEW) return;
   const mode = document.body.dataset.mode;
-  const originalGet = getData;
   let memorySnapshot, snapshotRevision;
-  getData = () => memorySnapshot ? { ...createDefaultData(), ...JSON.parse(JSON.stringify(memorySnapshot)) } : originalGet();
-  let client, user, role = mode, revision, pending, activeSync, blocked = false, gate;
+  getData = () => memorySnapshot ? { ...createDefaultData(), ...JSON.parse(JSON.stringify(memorySnapshot)) } : createDefaultData();
+  let client, user, role = 'parent', revision, pending, activeSync, blocked = false, gate;
   let storageKey = 'kaixin_production_locked';
   let status = { current: 'unknown', message: '正在核对云端记录' };
   activeStorageKey = () => storageKey;
@@ -71,27 +70,14 @@
     }
   }
 
-  async function saveTaskAsParent(operation) {
-    const remote = await readCloud();
-    const { id, done, expected } = operation.task;
-    const matches = remote.payload.homework.filter(task => task.id === id);
-    if (matches.length !== 1) throw Object.assign(new Error('not_found_or_duplicate'), { code: 'not_found_or_duplicate' });
-    const [task] = matches;
-    if (task.requireReview) throw Object.assign(new Error('review_required'), { code: 'review_required' });
-    if (Boolean(task.done) === done) return remote;
-    if (remote.revision !== operation.base || Boolean(task.done) !== expected)
-      throw Object.assign(new Error('conflict'), { code: 'conflict' });
-    return rpc('save', {
-      p_expected_revision: remote.revision,
-      p_payload: { ...remote.payload, homework: remote.payload.homework.map(entry =>
-        entry === task ? { ...entry, done, completedAt: done ? new Date().toISOString() : null } : entry) }
-    });
-  }
-
   function sync() {
     if (activeSync) return activeSync;
     if (!user || blocked || document.hidden || navigator.onLine === false) return Promise.resolve();
-    activeSync = performSync().finally(() => { activeSync = undefined; });
+    const previous = pending;
+    activeSync = performSync().finally(() => {
+      activeSync = undefined;
+      if (pending && pending !== previous && !blocked) sync();
+    });
     return activeSync;
   }
 
@@ -100,11 +86,7 @@
       const operation = pending;
       if (operation) {
         const args = { p_expected_revision: operation.base };
-        let result;
-        if (!operation.task) result = await rpc('save', { ...args, p_payload: operation.payload });
-        else if (role === 'parent') result = await saveTaskAsParent(operation);
-        else result = await rpc('set_homework_done', { ...args, p_homework_id: operation.task.id,
-          p_done: operation.task.done, p_expected_done: operation.task.expected });
+        const result = await rpc('save', { ...args, p_payload: operation.payload });
         if (!Number.isSafeInteger(result.revision)) throw new Error('invalid_revision');
         revision = result.revision;
         if (pending === operation) remember(null);
@@ -128,16 +110,9 @@
     }
   }
 
-  async function inviteChild() {
-    if (mode !== 'parent' || !user) throw new Error('login_required');
-    const issuedAt = Date.now();
-    const { token } = await rpc('create_device_invite');
-    return { token, expiresAt: issuedAt + 10 * 60 * 1000 };
-  }
-
   async function signOutParent() {
     if (mode !== 'parent' || !user) return;
-    if (pending || localStorage.getItem(storageKey + ':child-view:pending'))
+    if (pending || readPending())
       throw new Error('pending_changes');
     const { error } = await client.auth.signOut({ scope: 'local' });
     if (error) throw error;
@@ -161,7 +136,7 @@
   }
 
   saveData = data => {
-    if (!user || mode !== 'parent' || !Number.isSafeInteger(revision)) return false;
+    if (!user || role !== 'parent' || !Number.isSafeInteger(revision)) return false;
     const payload = JSON.parse(JSON.stringify(data));
     try {
       remember({ base: pending?.base ?? revision, payload });
@@ -176,29 +151,49 @@
     return true;
   };
 
-  function toggle(id, done) {
-    if (mode !== 'child' || !user || !Number.isSafeInteger(revision)) return;
-    if (pending) { showToast(status.message); return; }
-    const task = getData().homework.find(entry => entry.id === id);
-    if (!task || Boolean(task.done) === done) return;
-    if (task.requireReview) { showToast('这项作业需要家长确认'); return; }
-    try {
-      remember({ base: revision, task: { id, done, expected: Boolean(task.done) } });
-      report('pending', '已记下本次操作，等待云端确认');
-      sync();
-    } catch (_) { showToast('设备空间不足，本次操作未保存'); }
+  const viewKey = 'kaixin:last-view';
+  function switchView() {
+    if (mode === 'parent' && localStorage.getItem(viewKey) === 'child') {
+      const number = () => 10 + Math.floor(Math.random() * 90);
+      const a = number(), b = number();
+      gate.innerHTML = `<form><h2>进入家长端</h2>
+        <label style="font-size:24px">${a} + ${b} = <input required inputmode="numeric" autocomplete="off" maxlength="3" style="width:80px;padding:8px"></label>
+        <p role="status"></p><button class="up-primary">进入家长端</button>
+        <a href="./child.html">返回儿童端</a></form>`;
+      return new Promise(resolve => {
+        gate.querySelector('form').onsubmit = event => {
+          event.preventDefault();
+          const input = gate.querySelector('input');
+          if (Number(input.value) !== a + b) {
+            gate.querySelector('p').textContent = '再算一次吧';
+            input.select();
+            return;
+          }
+          localStorage.setItem(viewKey, mode);
+          resolve();
+        };
+      });
+    }
+    localStorage.setItem(viewKey, mode);
   }
 
-  async function enter(connection = client, expectedRole = mode) {
+  async function enter(connection = client, expectedRole = 'parent') {
     const { data, error } = await connection.auth.getUser();
     if (error) throw error;
     if (!data?.user) throw new Error('login_required');
     const remote = await readCloud(connection, expectedRole);
-    storageKey = 'kaixin_production:' + data.user.id;
-    if (mode === 'child' && expectedRole === 'parent') storageKey += ':child-view';
+    await switchView();
+    storageKey = 'kaixin_production_v2:' + data.user.id;
     try { pending = readPending(); }
     catch (error) {
       if (error instanceof SyntaxError) throw new Error('pending_cache_invalid');
+    }
+    // A page may close after the write commits but before its response arrives.
+    if (pending && remote.revision > pending.base) {
+      const sorted = value => JSON.stringify(value, (_, item) =>
+        item && typeof item === 'object' && !Array.isArray(item)
+          ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
+      if (sorted(pending.payload) === sorted(remote.payload)) remember(null);
     }
     if (!pending) apply(remote);
     else {
@@ -216,7 +211,13 @@
     gate.remove();
     window.dispatchEvent(new Event('island-ready'));
     sync();
-    setInterval(sync, 30000);
+    setInterval(sync, 10000);
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) location.reload();
+    });
+    window.addEventListener('storage', event => {
+      if (mode === 'parent' && event.key === viewKey && event.newValue === 'child') location.reload();
+    });
     connection.auth.onAuthStateChange(event => {
       if (event === 'SIGNED_OUT') setTimeout(() => location.reload(), 0);
     });
@@ -230,12 +231,10 @@
     const code = error?.code || error?.message;
     if (code === 'invalid_credentials') return '邮箱或密码不正确，可点「忘记密码」重新设置。';
     if (code === 'email_not_confirmed') return '邮箱尚未验证，请先完成邮箱验证。';
-    if (code === 'login_required' || error?.name === 'AuthSessionMissingError')
-      return mode === 'parent' ? '请用家长邮箱和密码登录。' : '请家长为这台设备完成一次授权。';
-    if (code === 'anonymous_provider_disabled') return '儿童设备授权服务尚未启用，请联系家长。';
-    if (['invalid_invite', 'already_bound'].includes(code)) return '授权码无效或已使用，请家长重新生成。';
+    if (needsEntryForm(error) && !['unauthorized', 'unavailable_or_unauthorized'].includes(code))
+      return '请用家长账号登录，这台设备会记住登录。';
     if (['unauthorized', 'unavailable_or_unauthorized'].includes(code))
-      return mode === 'parent' ? '这个账号未绑定家长权限，请核对登录邮箱。' : '这台设备尚未获得家长授权。';
+      return '这个账号未绑定家长权限，请核对登录邮箱。';
     if (code === 'pending_cache_invalid') return '本机待同步记录无法读取。原记录已保留，请联系协助处理。';
     if (code === 'role_or_data_invalid') return '身份已验证，但此入口或云端数据格式不匹配。';
     return '暂时无法读取家庭记录，请点「重新连接」重试。';
@@ -243,23 +242,16 @@
 
   async function start() {
     if (gate) return;
-    if (mode === 'child') {
-      completeHomework = id => toggle(id, true);
-      undoHomework = id => toggle(id, false);
-    }
     gate = document.createElement('dialog');
     gate.style.cssText = 'max-width:360px;width:90%;padding:24px;border:0;border-radius:20px;background:#fffaf0;color:#50442c';
-    gate.innerHTML = '<form><h2>开心岛</h2><p role="status">正在验证设备…</p>'
-      + (mode === 'child' ? '<label>家长授权码 <input name="token" autocomplete="off" autocapitalize="off" required></label><br><a href="./parent.html">家长登录</a><br><br>'
-      : '<label>授权邮箱 <input type="email" name="email" autocomplete="username" required></label><br><br>'
-      + '<label>密码 <input type="password" name="password" autocomplete="current-password" required></label><br><a href="./parent-password.html">忘记密码</a><br><br>')
-      + '<button type="submit">进入开心岛</button> <button type="button">重新连接</button></form>';
+    gate.innerHTML = '<h2 tabindex="-1" autofocus>开心岛</h2><p role="status">正在同步家庭数据…</p>'
+      + '<button type="button">重新连接</button>';
     gate.addEventListener('cancel', event => event.preventDefault());
     document.body.append(gate);
     gate.showModal();
-    const form = gate.querySelector('form');
-    const message = form.querySelector('[role="status"]');
-    form.querySelector('button[type="button"]').onclick = () => location.reload();
+    gate.querySelector('button').className = 'up-secondary';
+    const message = gate.querySelector('[role="status"]');
+    gate.querySelector('button').onclick = () => location.reload();
     if (!window.supabase?.createClient) {
       try {
         await new Promise((resolve, reject) => {
@@ -272,53 +264,50 @@
       } catch (_) { /* The reconnect action remains available. */ }
     }
     if (!window.supabase?.createClient) { message.textContent = '登录服务加载失败，请重新连接'; return; }
-    const clientFor = kind => window.supabase.createClient('https://syqcpfjudjniripzcjdq.supabase.co', 'sb_publishable_01AzYHAiAZYmahNkiYWeog_Y5y6Emax', {
-      auth: { storageKey: 'kaixin-production-session-' + kind, persistSession: true, detectSessionInUrl: false }
+    client = window.supabase.createClient('https://syqcpfjudjniripzcjdq.supabase.co', 'sb_publishable_01AzYHAiAZYmahNkiYWeog_Y5y6Emax', {
+      auth: { storageKey: 'kaixin-production-session-parent', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
     });
-    client = clientFor(mode);
+    try { await enter(); }
+    catch (error) {
+      message.textContent = explainEntry(error);
+      if (needsEntryForm(error)) addEntryForm(message);
+    }
+  }
+
+  function needsEntryForm(error) {
+    const code = error?.code || error?.message;
+    return error?.name === 'AuthSessionMissingError'
+      || ['login_required', 'session_not_found', 'session_expired', 'refresh_token_not_found',
+          'refresh_token_already_used', 'unavailable_or_unauthorized', 'unauthorized'].includes(code);
+  }
+
+  function addEntryForm(message) {
+    const form = document.createElement('form');
+    form.innerHTML = '<label>家长邮箱 <input type="email" name="email" autocomplete="username" required></label><br><br>'
+      + '<label>密码 <input type="password" name="password" autocomplete="current-password" required></label><br><a href="./parent-password.html">忘记密码</a><br><br>';
+    form.insertAdjacentHTML('beforeend', '<button class="up-primary" type="submit">进入开心岛</button>');
+    form.querySelectorAll('input').forEach(input => {
+      input.style.cssText = 'display:block;box-sizing:border-box;width:100%;font-size:16px;padding:10px';
+    });
+    message.after(form);
     form.onsubmit = async event => {
       event.preventDefault();
       const button = form.querySelector('button[type="submit"]');
       button.disabled = true;
       try {
-        if (mode === 'child') {
-          const token = form.elements.token.value.trim().toLowerCase();
-          if (!/^[0-9a-f]{64}$/.test(token)) throw new Error('invalid_invite');
-          const { data: session } = await client.auth.getSession();
-          if (!session?.session) {
-            const { error } = await client.auth.signInAnonymously();
-            if (error) throw error;
-          }
-          await rpc('redeem_device_invite', { p_token: token });
-          form.elements.token.value = '';
-        } else {
           const { error } = await client.auth.signInWithPassword({
             email: form.elements.email.value.trim(), password: form.elements.password.value
           });
           form.elements.password.value = '';
           if (error) throw error;
-        }
         await enter();
       } catch (error) { message.textContent = explainEntry(error); }
       finally { button.disabled = false; }
     };
-    const submit = form.querySelector('button[type="submit"]');
-    submit.disabled = true;
-    try { await enter(); }
-    catch (error) {
-      if (mode === 'child' && ['AuthSessionMissingError', 'login_required', 'unavailable_or_unauthorized', 'unauthorized'].some(
-        code => [error.name, error.message, error.code].includes(code)
-      )) {
-        try { await enter(clientFor('parent'), 'parent'); return; }
-        catch (parentError) {
-          if (parentError.message === 'pending_cache_invalid') error = parentError;
-        }
-      }
-      message.textContent = explainEntry(error);
-    } finally { submit.disabled = false; }
+
   }
 
   window.IslandSync = {
-    isProduction: true, start, pull: sync, schedulePush() {}, getStatus, getCode: () => '', openPanel, inviteChild, signOutParent
+    isProduction: true, start, pull: sync, schedulePush() {}, getStatus, getCode: () => '', openPanel, signOutParent
   };
 })();
