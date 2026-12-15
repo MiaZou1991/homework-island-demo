@@ -1656,6 +1656,7 @@ function buildParentItem(hw) {
 }
 
 let manualPublishInFlight = false;
+let manualRetry;
 async function addManualHomework() {
     // 图片压缩和存储均可能异步/耗时；连点只能发布一次。
     if (manualPublishInFlight) return;
@@ -1685,8 +1686,14 @@ async function addManualHomework() {
     let saved = false;
     let syncQueued = true;
     try {
+        const files = Array.from(attachInput?.files || []);
+        if (files.length > MAX_ATTACHMENTS) { showToast('一次最多选择三张照片'); return; }
+        const attachments = await filesToAttachments(files);
+        if (attachments.length !== files.length || attachments.some(a => !a.url?.startsWith('data:image/'))) {
+            showToast('照片读取失败，请重新选择。作业内容已保留');
+            return;
+        }
         const data = getData();
-        const attachments = await mergeAttachments([], attachInput ? attachInput.files : []);
 
         if (isRecurring) {
             // 周期模板持久化后，按原有规则派生今天的任务。
@@ -1722,10 +1729,20 @@ async function addManualHomework() {
             });
         }
 
-        // 成功保存本机之后，立即退出编辑弹窗；后续 UI 更新故障不应造成误点重发。
-        syncQueued = saveData(data);
+        let published;
+        if (window.IslandSync?.publishHomework) {
+            const list = isRecurring ? 'recurringTasks' : 'homework';
+            const item = data[list][data[list].length - 1];
+            const signature = JSON.stringify({ ...item, id: null, createdAt: null,
+                attachments: attachments.map(a => a.url) });
+            if (manualRetry?.signature === signature) item.id = manualRetry.id;
+            manualRetry = { signature, id: item.id };
+            published = await window.IslandSync.publishHomework(list, item);
+            syncQueued = Boolean(published);
+        } else syncQueued = saveData(data);
         if (!syncQueued && window.IslandSync?.isProduction) return;
         saved = true;
+        manualRetry = null;
         closePublishSheet();
         try {
             resetManualForm();
@@ -1738,7 +1755,9 @@ async function addManualHomework() {
 
         const status = typeof IslandSync !== 'undefined' ? IslandSync.getStatus?.() : null;
         const syncWarning = status && /标记写入失败/.test(status.message || '');
-        const feedback = !syncQueued
+        const feedback = published === 'cloud' ? '作业已保存到云端'
+            : published === 'queued' ? '已保存到本机，联网后自动同步'
+            : !syncQueued
             ? '作业已保存本机，云端同步暂不可用'
             : syncWarning
                 ? '作业已保存本机，请保持页面打开直到同步完成'
@@ -1751,7 +1770,9 @@ async function addManualHomework() {
             try { closePublishSheet(); } catch (_) {}
             showToast('作业已保存，页面更新异常，请刷新查看');
         } else {
-            showToast('发布失败，作业未保存，请检查后重试');
+            showToast(window.IslandSync?.isProduction
+                ? '未确认发布，文字和照片已保留，请稍后重试'
+                : '发布失败，作业未保存，请检查后重试');
         }
     } finally {
         manualPublishInFlight = false;
@@ -2139,14 +2160,16 @@ function compressImage(file, maxSide, quality) {
             const img = new Image();
             img.onerror = reject;
             img.onload = () => {
-                const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-                const w = Math.max(1, Math.round(img.width * scale));
-                const h = Math.max(1, Math.round(img.height * scale));
-                const canvas = document.createElement('canvas');
-                canvas.width = w;
-                canvas.height = h;
-                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                resolve(canvas.toDataURL('image/jpeg', quality));
+                try {
+                    const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+                    const w = Math.max(1, Math.round(img.width * scale));
+                    const h = Math.max(1, Math.round(img.height * scale));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                } catch (error) { reject(error); }
             };
             img.src = reader.result;
         };

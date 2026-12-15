@@ -116,7 +116,9 @@
     }
   }
 
+  let publishing = false;
   function sync() {
+    if (publishing) return Promise.resolve();
     if (activeSync) return activeSync;
     if (!user || blocked || document.hidden || navigator.onLine === false) return Promise.resolve();
     const previous = pending;
@@ -209,7 +211,66 @@
     }
   }
 
+  // Only append the new item. Never upload an old whole-family snapshot
+  // after image decoding, polling or a concurrent save on another device.
+  async function publishHomework(list, item) {
+    if (!user || mode !== 'parent' || !['homework', 'recurringTasks'].includes(list))
+      throw Error('login_required');
+    while (activeSync) await activeSync;
+    if (blocked || publishing) throw Error('conflict');
+    let localDraft;
+    try { localDraft = readPending(); }
+    catch (error) {
+      if (error.name !== 'SecurityError' || pending) throw error;
+      localDraft = null;
+    }
+    if (JSON.stringify(localDraft) !== JSON.stringify(pending || null))
+      throw Error('conflict');
+
+    if (memorySnapshot?.[list]?.some(entry => entry.id === item.id))
+      return pending ? 'queued' : 'cloud';
+    const append = payload => ({ ...payload, [list]: [...(payload[list] || []), item] });
+    if (pending || !navigator.onLine)
+      return saveData(append(getData())) ? 'queued' : false;
+
+    publishing = true;
+    let base = revision;
+    let payload = append(getData());
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const result = await rpc('save', { p_expected_revision: base, p_payload: payload });
+          if (!Number.isSafeInteger(result.revision)) throw Error('invalid_revision');
+          revision = result.revision;
+          break;
+        } catch (error) {
+          // An interrupted response may mean the server already accepted it.
+          const remote = await readCloud();
+          const existing = remote.payload[list]?.find(entry => entry.id === item.id);
+          if (existing) {
+            payload = remote.payload;
+            revision = remote.revision;
+            break;
+          }
+          if (error.code !== 'conflict' || attempt) throw error;
+          base = remote.revision;
+          payload = append(remote.payload);
+        }
+      }
+      // No browser write is required for an acknowledged cloud commit.
+      memorySnapshot = payload;
+      snapshotRevision = revision;
+      cache(payload, revision);
+      report('synced', '云端数据已同步');
+      window.dispatchEvent(new Event('island-family-data-updated'));
+      return 'cloud';
+    } finally {
+      publishing = false;
+    }
+  }
+
   saveData = data => {
+    if (publishing) { showToast('作业正在上传，请稍后再操作'); return false; }
     if (!user || role !== 'parent' || !Number.isSafeInteger(revision)) return false;
     const payload = JSON.parse(JSON.stringify(data));
     try {
@@ -412,6 +473,6 @@
   }
 
   window.IslandSync = {
-    isProduction: true, start, pull: sync, schedulePush() {}, getStatus, getCode: () => '', openPanel, signOutParent
+    isProduction: true, publishHomework, start, pull: sync, schedulePush() {}, getStatus, getCode: () => '', openPanel, signOutParent
   };
 })();
