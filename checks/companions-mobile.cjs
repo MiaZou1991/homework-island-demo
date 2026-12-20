@@ -20,7 +20,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
        artSize:original.backgroundSize,phoneImage:phone.backgroundImage,
        heroHeight:hero.height,logoTop:top.top};
    });
-   const lift=Math.min(44,Math.max(34,width/10));
+
    assert.equal(scene.worldDisplay,'block','independent extension layer visible '+width);
    assert.ok(scene.extendedImage.includes('island-world-panoramic-v2.webp'),'cloud, mountain and ocean extension '+width);
    const photoLoaded=await p.evaluate(async()=>{const i=new Image();i.src='assets/hd/island-world-panoramic-v2.webp';try{await i.decode();return {w:i.naturalWidth,h:i.naturalHeight};}catch{return {w:0,h:0};}});
@@ -29,9 +29,23 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    assert.ok(scene.artImage.includes('today-island-reference-v1.webp'),'original island stays intact '+width);
    assert.equal(scene.phoneImage,'none','scene no longer attached to phone background '+width);
    assert.equal(scene.artSize,'100% auto','retain native island artwork proportions '+width);
-   assert.ok(Math.abs(parseFloat(scene.artPositionY)+lift)<1,'lift original scenery layer '+width);
-   assert.ok(Math.abs(scene.heroHeight-(width*.93-lift))<2,'move dock and task content with artwork '+width);
+   assert.ok(Math.abs(parseFloat(scene.artPositionY))<1,'anchor scene to top '+width);
+   assert.ok(Math.abs(scene.heroHeight-(width*.90))<2,'move dock and task content with artwork '+width);
    assert.ok(scene.logoTop>=22&&scene.logoTop<=29,'logo and points remain safe '+width);
+   const positions=await p.evaluate(()=>{
+     const list=document.querySelector('.journal-task-list');
+     const original=[...list.childNodes];
+     const mate=document.querySelector('.journal-mate');
+     const result=[0,3,10].map(count=>{
+       list.replaceChildren(...Array.from({length:count},()=>Object.assign(document.createElement('div'),{className:'journal-row',textContent:'数学'})));
+       const rect=mate.getBoundingClientRect();
+       const bg=document.querySelector('.tf-world-main').getBoundingClientRect();
+       return [(rect.left+rect.width*.5-bg.left)/bg.width,(rect.top+rect.height*.90-bg.top)/bg.width];
+     });
+     list.replaceChildren(...original);
+     return result;
+   });
+   for(const [x,y] of positions) assert.ok(Math.abs(x-.18)<.01&&Math.abs(y-.815)<.01,'feet on dock '+width);
    await p.screenshot({path:'/tmp/companions-gallery-home-'+width+'.png'});
    await p.locator('button[data-up="mate-picker"]').first().click();
    await p.locator('.island-mate-grid').waitFor();
