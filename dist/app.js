@@ -3,7 +3,7 @@
 // 数据保存在浏览器 localStorage
 
 // ---- 运行时错误收集 ----
-// 这个应用没有登录、没有后台日志，用户反馈"页面看着不对"时很难定位。
+// 收集浏览器端运行异常，正式身份和数据同步由 production-sync.js 管理。
 // 这里把运行时错误统一收进 window.__ISLAND_ERRORS__，方便在浏览器控制台一眼看到底哪段炸了。
 window.__ISLAND_ERRORS__ = window.__ISLAND_ERRORS__ || [];
 window.addEventListener('error', e => {
@@ -174,15 +174,6 @@ function createDefaultData() {
 
 function saveData(data) {
     localStorage.setItem(activeStorageKey(), JSON.stringify(data));
-    // 本机存储已成功时，云端排队失败不能打断发布后的关闭弹窗和成功反馈。
-    // 同步状态另行提示，避免用户误以为没保存而重复点击。
-    if (typeof IslandSync !== 'undefined') {
-        try { IslandSync.schedulePush(data); }
-        catch (error) {
-            console.warn('[开心岛] 本机已保存，云端同步排队失败', error);
-            return false;
-        }
-    }
     return true;
 }
 
@@ -4665,7 +4656,7 @@ function closeRewardItemEditor() {
     editingRewardId = null;
 }
 
-// 设置页：家庭码 / 同步 / 数据
+// 设置页：家庭账号 / 同步 / 数据
 // 设置页：家长也能直接改孩子的名字（另外孩子自己在儿童端也能改）
 function saveKidName() {
     const el = $('set-kid-name');
@@ -4679,18 +4670,13 @@ function saveKidName() {
 }
 
 function renderParentSettings(data) {
-    const code = (typeof IslandSync !== 'undefined') ? IslandSync.getCode() : '';
-    setText('set-code', code || '未设置');
     // 孩子资料
     setText('set-kid-avatar', data.kidAvatar || '👦');
     const knEl = $('set-kid-name');
     if (knEl && document.activeElement !== knEl) knEl.value = data.kidName || '';
-    setText('set-code-sub', code
-        ? '开心岛 · 家庭数据自动同步'
-        : '点「换一个码」给自己起个好记的');
-    setText('set-sync-state', code
-        ? '开心岛 · 家庭同步'
-        : '尚未连接，点这里设置家庭码');
+    const status = window.IslandSync?.getStatus?.();
+    setText('set-account-state', typeof ISLAND_PREVIEW !== 'undefined' && ISLAND_PREVIEW ? '独立预览' : '家庭专属账号');
+    setText('set-sync-state', status?.message || '同步状态尚未确认');
 
     const cutoff = Date.now() - 30 * 86400000;
     const stale = data.homework.filter(h => h.done && h.completedAt && new Date(h.completedAt).getTime() < cutoff).length;
@@ -4729,12 +4715,6 @@ function openSyncPanel() {
     IslandSync.openPanel();
 }
 
-function copyInviteLink() {
-    const code = (typeof IslandSync !== 'undefined') ? IslandSync.getCode() : '';
-    if (!code) { showToast('先设置一个家庭码吧'); openSyncPanel(); return; }
-    copyInviteLinkFor('child');
-}
-
 // 剪贴板不可用时的兜底：在页面上显示一个可长按选中的输入框。
 // 不用 window.prompt —— 它在部分安卓 WebView / 主屏 PWA 里会被静默拦截，
 // 用户点了按钮却什么反应也没有。
@@ -4745,7 +4725,7 @@ function showCopyFallback(link) {
     box.id = 'copy-fallback-box';
     box.className = 'copy-fallback';
     box.innerHTML = `
-        <div class="copy-fallback-card" role="dialog" aria-label="复制邀请链接">
+        <div class="copy-fallback-card" role="dialog" aria-label="复制页面链接">
             <p class="copy-fallback-tip">长按下面的链接 → 全选 → 复制，发给家人</p>
             <input class="copy-fallback-input" readonly value="${link.replace(/"/g, '&quot;')}" />
             <button class="copy-fallback-btn" onclick="this.closest('.copy-fallback').remove()">知道了</button>
@@ -4757,16 +4737,13 @@ function showCopyFallback(link) {
     try { input.select(); } catch (e) { /* 某些环境不支持 */ }
 }
 
-// 生成邀请链接。家人（尤其孩子）点开就能直接进对应端，不用先进首页再选。
+// 复制对应端的纯页面链接；新设备仍需通过家庭账号登录。
 function copyInviteLinkFor(end) {
-    const code = (typeof IslandSync !== 'undefined') ? IslandSync.getCode() : '';
-    if (!code) { showToast('先设置一个家庭码吧'); openSyncPanel(); return; }
     // 注意 location.pathname 末尾是文件名（如 /parent.html），要换成同目录下的目标页，
     // 直接在原路径后面拼 child.html 会得到 /parent.htmlchild.html。
     const dir = location.origin + location.pathname.replace(/[^/]*$/, '');
-    const link = dir + (end === 'parent' ? 'parent.html' : 'child.html')
-               + '';
-    const label = (end === 'parent' ? '家长端' : '儿童端') + '邀请链接已复制 ✅';
+    const link = dir + (end === 'parent' ? 'parent.html' : 'child.html') + (typeof ISLAND_PREVIEW !== 'undefined' && ISLAND_PREVIEW ? '?preview=1' : '');
+    const label = (end === 'parent' ? '家长端' : '儿童端') + '链接已复制 ✅';
 
     if (!navigator.clipboard || !navigator.clipboard.writeText) {
         showCopyFallback(link);
