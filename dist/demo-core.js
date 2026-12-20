@@ -1,9 +1,8 @@
-/* Integrated local demo; the entered family code scopes each household to its own browser storage. */
+/* Isolated preview fixtures and shared growth rules. Production data is account-scoped by production-sync.js. */
 const ISLAND_PREVIEW=new URLSearchParams(location.search).get('preview')==='1';
 const ISLAND_REFERENCE_PREVIEW=ISLAND_PREVIEW&&new URLSearchParams(location.search).get('design')==='original';
-const FAMILY_CODE=ISLAND_PREVIEW?'PREVIEW':'KAIXIN';
-const LEGACY_DEMO_KEY='homework_island_integrated_demo_v2';
-const DEMO_KEY=ISLAND_REFERENCE_PREVIEW?'homework_island_original_reference_v1':ISLAND_PREVIEW?'homework_island_hd_preview_v1':FAMILY_CODE?LEGACY_DEMO_KEY+':family:'+FAMILY_CODE:LEGACY_DEMO_KEY;
+// Keep the historical local fallback key intact for old local records; never use it for cloud authentication.
+const DEMO_KEY=ISLAND_REFERENCE_PREVIEW?'homework_island_original_reference_v1':ISLAND_PREVIEW?'homework_island_hd_preview_v1':'homework_island_integrated_demo_v2:family:KAIXIN';
 const DemoCore=(()=>{
  const clone=x=>JSON.parse(JSON.stringify(x));
  const date=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
@@ -26,7 +25,7 @@ const DemoCore=(()=>{
   return d;
  }
  function ensure(d){d.journalEntries ||= [];if(!d.demoGrowth){d.demoGrowth={version:1,construction:10,buildings:[],room:{},receipts:{},archives:[],pointDebt:0,reviewDefault:false};for(const h of d.homework||[])if(h.done)d.demoGrowth.receipts['homework|'+h.id]={historical:true,points:h.earnedPoints??h.points??0,drops:[],construction:0};}const g=d.demoGrowth;g.receipts ||= {};g.room ||= {};g.buildings ||= [];g.archives ||= [];g.pointDebt ||=0;return d;}
- function init(){let d,existing=null,recreated=false;try{existing=localStorage.getItem(DEMO_KEY);d=JSON.parse(existing||'null');if(!d&&!ISLAND_PREVIEW&&FAMILY_CODE&&!localStorage.getItem('homework_island_family_migrated_v1')){const legacy=localStorage.getItem(LEGACY_DEMO_KEY);if(legacy){d=JSON.parse(legacy);localStorage.setItem(DEMO_KEY,legacy);}localStorage.setItem('homework_island_family_migrated_v1','1');}}catch{}if(!d||!Array.isArray(d.homework)){d=ISLAND_PREVIEW?seed():createDefaultData();recreated=true;}if(ISLAND_REFERENCE_PREVIEW){for(const h of d.homework)if(["demo_math","demo_cn","demo_en"].includes(h.id)){h.deadline=date(0)+h.deadline.slice(10);if(h.done)h.completedAt=new Date().toISOString();}const swim=(d.classes||[]).find(c=>c.id==="demo_swim");if(swim)swim.days=[new Date().getDay()];}const needsSave=recreated||!existing||ISLAND_REFERENCE_PREVIEW||!Array.isArray(d.journalEntries)||!d.demoGrowth||!d.demoGrowth.receipts||!d.demoGrowth.room||!d.demoGrowth.buildings||!d.demoGrowth.archives||d.demoGrowth.pointDebt===undefined;ensure(d);if(needsSave)localStorage.setItem(DEMO_KEY,JSON.stringify(d));}
+ function init(){let d,existing=null,recreated=false;try{existing=localStorage.getItem(DEMO_KEY);d=JSON.parse(existing||'null');}catch{}if(!d||!Array.isArray(d.homework)){d=ISLAND_PREVIEW?seed():createDefaultData();recreated=true;}if(ISLAND_REFERENCE_PREVIEW){for(const h of d.homework)if(["demo_math","demo_cn","demo_en"].includes(h.id)){h.deadline=date(0)+h.deadline.slice(10);if(h.done)h.completedAt=new Date().toISOString();}const swim=(d.classes||[]).find(c=>c.id==="demo_swim");if(swim)swim.days=[new Date().getDay()];}const needsSave=recreated||!existing||ISLAND_REFERENCE_PREVIEW||!Array.isArray(d.journalEntries)||!d.demoGrowth||!d.demoGrowth.receipts||!d.demoGrowth.room||!d.demoGrowth.buildings||!d.demoGrowth.archives||d.demoGrowth.pointDebt===undefined;ensure(d);if(needsSave)localStorage.setItem(DEMO_KEY,JSON.stringify(d));}
  const journalMoods=[{id:'happy',emoji:'😊',name:'开心'},{id:'calm',emoji:'😌',name:'平静'},{id:'excited',emoji:'🤩',name:'期待'},{id:'tired',emoji:'😴',name:'有点累'},{id:'sad',emoji:'🌧️',name:'有点难过'},{id:'angry',emoji:'😤',name:'有点生气'}];
  function saveJournal(d,{day=date(0),mood='',text=''}){
   ensure(d);
@@ -113,5 +112,5 @@ const DemoCore=(()=>{
  }
  return {init,ensure,seed,finish,undo,validate,importData,homeworkProgress,journalMoods,saveJournal,companions,roomSlots,roomUsage,editRoom,date,key:DEMO_KEY};
 })();
-DemoCore.init();
+if(ISLAND_PREVIEW)DemoCore.init();
 startIslandEvents=function(){};
