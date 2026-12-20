@@ -52,11 +52,10 @@ body[data-mode=child]:has(#journal) .phone > .tf-world-main {
 #journal .tf-brand {display:block}
 #journal .journal-main>span:last-child {flex-direction:row}
 
-/* Keep the reading copy larger than labels. Reuse the bundled OFL font. */
-@font-face{font-family:JournalHappy;src:url('assets/font-candidates/kuaile.ttf') format('truetype');font-weight:400;font-display:swap}
-#journal, #journal :is(button,a,b,small,h1,time), #up-dialog.journal-all-dialog :is(h1,button,b,small,span) {
- font-family:JournalHappy,IslandRound,'PingFang SC',sans-serif!important;
- font-weight:400!important;
+/* Share the approved Chill Round Gothic Medium face from child-dialogs.css. */
+#journal, #journal *, #up-dialog.journal-all-dialog, #up-dialog.journal-all-dialog * {
+ font-family:IslandRound,'PingFang SC',sans-serif!important;
+ font-weight:500!important;
 }
 #journal h1 {font-size:clamp(20px,5.8cqw,25px);letter-spacing:.04em}
 #journal .journal-main b,#journal .journal-quick b {font-size:18px}
