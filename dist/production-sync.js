@@ -473,6 +473,6 @@
   }
 
   window.IslandSync = {
-    isProduction: true, publishHomework, start, pull: sync, schedulePush() {}, getStatus, getCode: () => '', openPanel, signOutParent
+    isProduction: true, publishHomework, start, pull: sync, getStatus, openPanel, signOutParent
   };
 })();

@@ -29,10 +29,6 @@ jobs:
         run: |
           node checks/domain.test.cjs
           node checks/companions-v7.cjs
-          node checks/kaixin-sync.cjs
-          node checks/sync-traffic.cjs
-          node checks/realtime-signal.cjs
-          node checks/publish-flow.cjs
       - name: Install CJK fonts for visual mobile QA
         run: |
           sudo apt-get update -qq
@@ -42,6 +38,8 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright
           python3 -m http.server 8189 --bind 127.0.0.1 --directory dist >/tmp/kaixin-calendar-server.log 2>&1 &
+          node checks/production-cleanup.cjs
+          node checks/photo-publish.cjs
           node checks/family-schedule.cjs
           node checks/companions-mobile.cjs
       - name: Upload calendar QA screenshots

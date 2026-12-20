@@ -1,6 +1,6 @@
 // Static files only. Never intercept authentication, API traffic or password links.
 const prefix = 'kaixin-shell-' + self.registration.scope;
-const version = prefix + '20261215-1';
+const version = prefix + '20261220-1';
 const entries = ['index.html', 'parent.html', 'child.html'];
 const absolute = path => new URL(path, self.registration.scope).href;
 
