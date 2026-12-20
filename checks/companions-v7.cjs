@@ -34,6 +34,6 @@ assert.equal(run('getTodayMate(getData()).name'),'小鹿');
 assert.equal(run('getUnlockedRewards(getData()).length'),2);
 assert.equal(run('JSON.stringify([getData().points,getData().materials,getData().demoGrowth,getData().redemptions])'),run('economy'));
 for(const p of ['child.html','parent.html']){
- const html=fs.readFileSync(path.join(root,p),'utf8');assert.ok(html.includes('demo-core.js?v=20261110-mouse1'),'cache-bust '+p);
+ const html=fs.readFileSync(path.join(root,p),'utf8');assert.ok(html.includes('demo-core.js?v=20261220-1'),'cache-bust '+p);
 }
 console.log('PASS companion v7: 16 original PNGs + new mouse SVG, IDs, historical economy & cached paths');
