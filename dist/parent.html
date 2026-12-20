@@ -31,7 +31,7 @@
     review    审核：待完成 + 今天已完成，可一键标记 / 取消
     report    报告：本周概览 / 每天完成数 / 各科完成情况 / 本月
     reward    奖励：积分余额 + 调整积分 + 伙伴解锁清单 + 收集统计
-    settings  设置：家庭码 / 云端同步 / 数据管理
+    settings  设置：家庭账号 / 云端同步 / 数据管理
   弹层
     ovl-publish  发布作业（手动 + AI 识别）
 -->
@@ -299,7 +299,7 @@
                     </svg>
                 </b>
             </h1>
-            <p>把小岛链接发给家人，<br>大家就能看到同一座小岛啦。</p>
+            <p>用同一个家庭账号，<br>在不同设备打开同一座小岛。</p>
         </section>
 
         <section class="board">
@@ -311,18 +311,18 @@
             </div>
             <div class="fam-code" style="margin-top:2px">
                 <span>
-                    <span class="fc-num" id="set-code">未设置</span>
-                    <span class="fc-sub" id="set-code-sub">点「换一个码」给自己起个好记的</span>
+                    <span class="fc-num" id="set-account-state">家庭专属账号</span>
+                    <span class="fc-sub">使用同一个家长账号登录</span>
                 </span>
                 <span class="fc-copy" onclick="openSyncPanel()">管理</span>
             </div>
-            <p class="hint">在另一台设备打开开心岛，即可读取家庭记录。</p>
+            <p class="hint">在另一台设备使用家庭账号登录后，即可读取家庭记录。</p>
             <div class="review-act">
                 <span class="btn btn-ok" onclick="copyInviteLinkFor('child')">复制儿童端链接</span>
                 <span class="btn btn-ghost" onclick="copyInviteLinkFor('parent')">复制家长端链接</span>
                 <span class="btn btn-ghost" onclick="openSyncPanel()">查看同步状态</span>
             </div>
-            <p class="hint">发给孩子的用「儿童端链接」，发给另一位家长的用「家长端链接」；对方点开即可进入开心岛。</p>
+            <p class="hint">链接仅用于打开对应页面，不包含登录凭证。</p>
         </section>
 
         <section class="board">
@@ -582,13 +582,13 @@ window.Tesseract = {
 
 <script>window.__ISLAND_BUILD__ = '20261018-demo-integrated';</script>
 
-<script src="app.js?v=20261215-1"></script>
-<script src="demo-core.js?v=20261110-mouse1"></script>
+<script src="app.js?v=20261220-1"></script>
+<script src="demo-core.js?v=20261220-1"></script>
 
 <script src="v2-reminders.js?v=20261025hd1"></script>
 <script src="family-schedule.js?v=20261108"></script>
-<script src="upgrade.js?v=20261214-1"></script>
-<script src="production-sync.js?v=20261215-1"></script>
+<script src="upgrade.js?v=20261220-1"></script>
+<script src="production-sync.js?v=20261220-1"></script>
 </body>
 </html>
 
