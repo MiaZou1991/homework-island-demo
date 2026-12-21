@@ -310,8 +310,10 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-up]');if
  if(child&&a==='class'){const it=dayItems(d).find(x=>x.kind==='class'&&x.id===id);if(!it)return;const c=IslandReminders.details(it);modal(`<h1>课程与准备</h1><div class="island-course-hero">${todayIcon('course')}<h2>${e(c.name)}</h2><p>${e(c.start||'时间待定')}</p></div><div class="island-packing">${c.bring.map(name=>`<div><img src="assets/hd/ui/${({'泳衣':'item-swimsuit','泳帽':'item-swim-cap','水杯':'item-bottle','水壶':'item-bottle','绘本':'item-textbook','画笔':'item-markers'})[name]||'backpack'}.png" alt=""><b>${e(name)}</b></div>`).join('')||'<p>没有额外的携带物品。</p>'}</div>${button('知道了','close','up-primary')}${button('查看全部日程 ›','course-schedule','up-link')}`);return;}
  if(a==='course-schedule'){ui.planType='all';ui.range='day';navigate('plan');return;}
  if(a==='all-tasks'&&child){
-   const homework=dayItems(d,todayStr()).filter(it=>it.kind==='homework');
-   modal(`<h1>今日作业 · ${homework.length} 项</h1>${homework.map(row).join('')}`,'journal-all-dialog');
+   // “查看全部” belongs to the schedule tab, not an expanded modal on Today.
+   ui.date=todayStr();
+   ui.range='day';
+   navigate('plan');
    return;
  }
  if(a==='all-tasks'){modal(`<h1>全部任务</h1>${dayItems(d,todayStr()).filter(x=>!child||FamilySchedule.visible(x,'child')).map(row).join('')}`);return;}
