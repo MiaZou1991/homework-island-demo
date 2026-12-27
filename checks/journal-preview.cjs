@@ -35,14 +35,14 @@ function build(){
   }
  }
  for(const p of ['brand/kaixin-logo-final.webp','hd/course/backpack.webp','hd/course/calendar-clock.png','hd/nature-tree-branch.png'])dict['assets/'+p]=uri('assets/'+p);
- const walk=inline(read('our-island.html')).replace(/<script src="our-island.js[^"]*"><\/script>/,()=>script(
+ const walk=inline(read('our-island.html')).replaceAll('我们的岛','我的小岛').replace(/<script src="our-island.js[^"]*"><\/script>/,()=>script(
   'const islandImages='+JSON.stringify(Object.fromEntries(['map','tree','girl'].map(n=>[n,uri('assets/our-island-v1/'+n+'.png')])))+';'+
   read('our-island.js').replace('`assets/our-island-v1/${name}.png`','islandImages[name]')));
  const init=`
  const previewStore={items:new Map(),getItem(k){return this.items.get(k)??null},setItem(k,v){this.items.set(k,String(v))},removeItem(k){this.items.delete(k)}};
  const previewArt=${JSON.stringify(dict)};
- const previewWalk=URL.createObjectURL(new Blob([${JSON.stringify(walk)}],{type:'text/html;charset=utf-8'}));
- function previewMarkup(markup){return markup.replace(/src="(assets\\/[^"]+)"/g,(_,p)=>'src="'+previewArt[p]+'"').replace('src="our-island.html"','src="'+previewWalk+'"').replace(/href="child.html[^"]*"/g,'href="#journal"')}
+ const previewWalk=${JSON.stringify(walk)};
+ function previewMarkup(markup){return markup.replace(/src="(assets\\/[^"]+)"/g,(_,p)=>'src="'+previewArt[p]+'"').replace('src="our-island.html"','data-walk').replace(/href="child.html[^"]*"/g,'href="#journal"')}
  `;
  let html=inline(read('child.html')).replace('<title>开心岛·小岛日历</title>','<title>开心岛 · 手账与日程</title>')
  .replace('</head>',()=>'<link rel="icon" href="data:,"><!--'+read('assets/font-candidates/chill-OFL.txt').replace(/--+/g,'—')+'-->'+script(init)+'</head>');
@@ -52,7 +52,7 @@ function build(){
   if(p==='demo-core.js')js=js.replace(/const ISLAND_(REFERENCE_)?PREVIEW=.*/g,(_,ref)=>'const ISLAND_'+(ref||'')+'PREVIEW=true;')
     .replace('return d;\n }\n function ensure',()=> 'return ('+fixture.toString()+')(d,date,({"#0":0,"#3":3,"#4":4})[location.hash]??10);\n }\n function ensure');
   if(p==='upgrade.js')js=js.replace('root.innerHTML=(topRoutes()', 'root.innerHTML=previewMarkup((topRoutes()')
-   .replace('(pages[ui.route]||today)(d);','(pages[ui.route]||today)(d));')
+   .replace('(pages[ui.route]||today)(d);','(pages[ui.route]||today)(d));const frame=root.querySelector("iframe[data-walk]");if(frame)frame.srcdoc=previewWalk;')
    .replace('d.innerHTML=`<div class="up-dialog-header">','d.innerHTML=previewMarkup(`<div class="up-dialog-header">')
    .replace('${content}</div>`;if(child)', '${content}</div>`);if(child)')
    .replaceAll('src="assets/brand/kaixin-logo-final.webp"','src="${previewArt[\'assets/brand/kaixin-logo-final.webp\']}"')

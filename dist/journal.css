@@ -75,3 +75,7 @@ body[data-mode=child]:has(#journal) .phone > .tf-world-main {
  #journal .journal-count {font-size:12px}
  #journal .journal-all {font-size:14px}
 }
+
+body[data-mode=child] .up-header-points {display:none!important}
+#journal .journal-bring-copy {flex:1.4}
+#journal .journal-bring-copy small {text-wrap:balance}
