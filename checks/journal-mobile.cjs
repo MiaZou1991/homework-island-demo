@@ -81,6 +81,12 @@ module.exports=async function verifyJournal(browser){
    await tap('.island-mate-tile[data-id=mouse]');await l('.journal-mate img').evaluate(i=>i.decode());
    await tap('.up-nav [data-up=island]');const world=p.frameLocator('#upgrade-root iframe');
    await world.locator('#world').waitFor();await world.locator('#loading').waitFor({state:'hidden'});
+   // Chrome may ignore the first touch while a newly inserted cross-origin frame is settling.
+   await world.locator('#mapToggle').evaluate(async button=>{
+    await document.fonts.ready;
+    await new Promise(resolve=>setTimeout(resolve,900));
+   });
+   if(width===390)await shot('map');
    await world.locator('#mapToggle').tap();
    await world.getByRole('button',{name:'继续漫步'}).waitFor();
    await tap(home);
