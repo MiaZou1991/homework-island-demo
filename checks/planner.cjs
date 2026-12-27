@@ -65,7 +65,14 @@ module.exports = async function checkPlanner(browser,base,packed) {
   assert.equal(await l('.cp-day:not(.outside)').count(),7);
   assert.equal(await l('.cp-item').count(),8);
   assert.match(await l('.cp-date-nav').innerText(),/1月3日/);
+  const sand=await l('.phone>.up-nav').evaluate(n=>getComputedStyle(n,'::before').backgroundPosition);
+  assert.ok(sand.includes('-32px'),'Sand must protect icons from scrolling text: '+sand);
   await review('week');
+  await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,bottom:0,left:0,right:0}});
+  await p.setViewportSize({width:320,height:651});
+  await review('compact');
+  await p.setViewportSize({width:390,height:844});
+  await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:59,bottom:34,left:0,right:0}});
   await tap('.cp-day[data-date="2027-01-01"]');
   assert.equal(await l('.cp-item').count(),0);
   await tap('.cp-title [data-up=reset-day]');
