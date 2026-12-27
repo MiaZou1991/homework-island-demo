@@ -79,3 +79,94 @@ body[data-mode=child]:has(#journal) .phone > .tf-world-main {
 body[data-mode=child] .up-header-points {display:none!important}
 #journal .journal-bring-copy {flex:1.4}
 #journal .journal-bring-copy small {text-wrap:balance}
+
+/* Keep the real illustration under the device inset. Match its desaturated sky. */
+html:has(body[data-mode=child]) {background-color:#4cace1}
+#journal .journal-rest .tf-empty {text-align:left;font-size:15px;padding:3px 0 21px;color:#80694e}
+#journal .journal-rest .journal-card-head {min-height:40px}
+#journal .journal-quick b {font-size:clamp(15px,4.2cqw,17px)}
+#journal .journal-quick span:last-child {color:#a38d6a;font-size:14px}
+#journal .journal-quick-actions {gap:0}
+#journal .journal-rest .journal-quick {min-height:60px}
+
+/* One paper surface for navigation, another for the selected day's timeline. */
+.cp-page .cp-title {gap:6px;margin-bottom:10px}
+.cp-page .cp-title button {padding-inline:10px;min-height:36px;box-shadow:0 2px 0 #c6a77155}
+.cp-page .cp-title .cp-return {margin-left:auto}
+.cp-page .cp-week {background:#fffbef;border-radius:23px;padding:3px 8px 8px;margin:0 0 13px;box-shadow:0 2px 0 #d7bf95}
+.cp-week .cp-date-nav {margin:0 0 3px;gap:0}
+.cp-week .cp-date-nav strong,.cp-week .cp-date-nav button {background:none;border:0;box-shadow:none;height:40px}
+.cp-week .cp-date-nav button {width:44px;color:#836544}
+.cp-page .cp-week .cp-calendar {padding:0;gap:3px;background:transparent;box-shadow:none;border:none}
+.cp-week .cp-calendar .cp-day {background:transparent;box-shadow:none;border:0;border-radius:14px;min-height:52px;font-size:18px}
+.cp-week .cp-calendar .cp-day small {font-size:11px}
+.cp-week .cp-calendar .cp-day[aria-current=date]:not(.selected) {background:#eaf1dc;color:#386949}
+.cp-week .cp-calendar .cp-day.selected,.cp-week .cp-calendar.monthly .cp-day.selected {background:linear-gradient(#68b05c,#438b4e);box-shadow:0 2px 0 #347643;color:white;border:0}
+.cp-page .cp-week .cp-calendar.monthly .cp-day {min-height:36px;font-size:15px;border-radius:11px}
+.cp-page .cp-week .cp-calendar.monthly .cp-day.outside {opacity:1;color:#998873}
+.cp-week .cp-filters {margin:10px 0 0;padding:3px;gap:0;border-radius:15px;background:#f4eddc}
+.cp-week .cp-filters button {font-size:13px;min-height:34px;background:none;border:0;color:#766348;box-shadow:none;border-radius:12px}
+.cp-week .cp-filters button[aria-pressed=true] {background:#fffef8;color:#34673e;box-shadow:0 1px 3px #70491a26}
+.cp-page .cp-paper {background:#fffbef;border:none;box-shadow:0 2px 0 #d7bf95;padding:12px 15px}
+.cp-page .cp-agenda {box-shadow:none;background:none;border:0;padding:0}
+.cp-page .cp-agenda-head {padding-bottom:7px;border-bottom:1px dashed #e1d4bb;margin:0}
+.cp-page .cp-agenda-head h2:before {display:none}
+.cp-page .cp-count {font-size:12px;color:#886e50;background:none;padding:0}
+.cp-page .cp-add {min-height:36px;font-size:12px;background:#e6f3d5;border:1px solid #b1d799;box-shadow:none}
+.cp-page .cp-item {min-height:52px;padding:9px 0;gap:10px}
+.cp-page .cp-item-time {background:none;font-size:12px;font-variant-numeric:tabular-nums;color:#7d6249;min-width:43px;width:43px;flex-basis:43px}
+.cp-page .cp-item-art,.cp-page .cp-item-art img {width:30px;height:30px;object-fit:contain}
+.cp-page .cp-item-copy small {font-size:11px}
+.cp-page .cp-item:not(:last-child):after {border-bottom:1px solid #eee4cf}
+@media(max-width:359px) {
+ body[data-mode=child] .cp-page .cp-title h1,body[data-mode=child] .cp-page:has(.cp-calendar.monthly) .cp-title h1 {width:135px;height:48px;font-size:16px!important}
+ .cp-page .cp-title button {padding-inline:7px;font-size:11px}
+ .cp-page .cp-title {padding-inline:0;gap:3px}
+ .cp-page .cp-paper {padding-inline:12px}
+}
+
+/* Parent planner */
+html:has(body[data-mode=parent]) {background:#fff9eb}
+body[data-mode=parent] .phone>.up-chrome {padding:calc(8px + env(safe-area-inset-top,0px)) 18px 8px}
+body[data-mode=parent] .up-brand {width:98px}
+body[data-mode=parent] .up-mode-switch {font-size:13px}
+body[data-mode=parent] .up-header-points {display:none}
+body[data-mode=parent] .up-main[data-route=plan] {padding:12px 16px 30px;--accent:#41744d}
+.up-main:has(.parent-dates) .up-heading {margin:0 2px 12px}
+.up-main:has(.parent-dates) .up-heading h1 {margin:0;font-size:23px}
+.plan-add {border:0;border-radius:20px;background:var(--accent);color:white;font-size:13px;padding:0 15px;min-height:38px}
+.parent-dates {background:#fffefa;border:1px solid #ede3ce;border-radius:20px;padding:3px 8px 0;box-shadow:0 2px 5px #67481308}
+.parent-dates .up-date-nav {margin:0;min-height:42px;font-size:15px}
+.parent-dates .up-weekdays span {color:#7c725d;font-size:12px;padding:3px 0 7px}
+.parent-dates .up-day {min-height:49px;font-size:16px;gap:2px;padding:5px 0 3px;color:#554734}
+.parent-dates .up-day small {line-height:9px;color:var(--accent)}
+.parent-dates .up-day[aria-current=date] {background:#e8efdf;color:var(--accent)}
+.parent-dates .up-day.selected {background:var(--accent);color:#fff;box-shadow:none}
+.parent-dates .up-day.selected small {color:white}
+.parent-dates .monthly .up-day {min-height:39px;font-size:14px;gap:0}
+.parent-range {display:flex;justify-content:space-between;align-items:center;padding:0 6px}
+.parent-range .up-link,.parent-dates~.up-empty .up-link {color:var(--accent);min-height:39px;font-size:13px}
+.parent-dates~.up-section {margin:20px 2px 10px;font-size:13px;color:#806e54}
+.parent-dates~.up-filters {background:#f1ead8;border-radius:14px;gap:0;padding:3px;margin:0 0 4px}
+.parent-dates~.up-filters .up-filter {border:none;border-radius:11px;min-height:35px;font-size:14px;color:#756044}
+.parent-dates~.up-filters .up-filter[aria-pressed=true] {background:#fffef8;box-shadow:0 1px 3px #63482021;color:var(--accent);font-weight:600}
+.parent-dates~.up-row {min-height:56px;padding:10px 5px}
+.parent-dates~.up-row .up-row-main b {font-size:15px}
+.parent-dates~.up-row time {font-size:14px;font-variant-numeric:tabular-nums;color:var(--accent);min-width:48px}
+.parent-dates~.up-row .up-row-state {font-size:12px;color:#7b6d5c}
+.parent-dates~.up-empty {padding:28px 0}
+
+/* Let the existing beach crest sit above the icons. Extending its opaque
+   sand separately keeps scroll content out of the tabs on tall insets. */
+body[data-mode=child]:has(.up-main:is([data-route=today],[data-route=plan])) .phone>.up-nav:before {
+  background:url("assets/hd/tab-sand-line.svg") center top / 100% 65px no-repeat,
+             linear-gradient(transparent 58px,#ffe6ac 58px);
+  top:-32px;height:calc(100% + 32px);bottom:auto;pointer-events:none
+}
+body[data-mode=child]:has(.up-main:is([data-route=today],[data-route=plan])) .phone>.up-nav {
+  padding-inline:max(8px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-right,0px))!important;
+}
+body[data-mode=child] .island-companion-dialog .island-mate-tile {min-height:122px;padding:4px 3px 5px}
+body[data-mode=child] .island-companion-dialog .island-mate-tile img {height:clamp(60px,17vw,76px)}
+body[data-mode=child] .island-companion-dialog .island-mate-grid {row-gap:5px}
+body[data-mode=child] .cp-page:before {background-position:center,center top}

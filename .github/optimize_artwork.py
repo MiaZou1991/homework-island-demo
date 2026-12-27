@@ -19,6 +19,36 @@ if BUILD.exists():
     shutil.rmtree(BUILD)
 shutil.copytree(SOURCE, BUILD)
 
+# Package small alpha thumbnails with the cached renderer. Opening the grid
+# then needs no more network requests. Dock art still uses the full V7 files.
+import base64
+import io
+import json
+import re
+
+portraits = {}
+for source in sorted((SOURCE / "assets/characters").glob("companion-*-v7.*")):
+    match = re.fullmatch(r"companion-([a-z]+)-v7\.(png|svg)", source.name)
+    if not match:
+        continue
+    raw = source.read_bytes()
+    if source.suffix == ".svg":
+        raw = base64.b64decode(raw.split(b"data:image/webp;base64,", 1)[1].split(b'"', 1)[0])
+    with Image.open(io.BytesIO(raw)) as image:
+        thumb = image.convert("RGBA")
+        thumb.thumbnail((160, 160), Image.Resampling.LANCZOS)
+        data = io.BytesIO()
+        thumb.save(data, "WEBP", quality=83, method=6)
+        portraits[match[1]] = "data:image/webp;base64," + base64.b64encode(data.getvalue()).decode()
+renderer = BUILD / "upgrade.js"
+code = renderer.read_text(encoding="utf-8")
+marker = "const matePortraits={};"
+if code.count(marker) != 1 or len(portraits) != 17:
+    raise RuntimeError("Check the V7 gallery manifest and renderer")
+bundle = json.dumps(portraits)
+renderer.write_text(code.replace(marker, f"const matePortraits={bundle};"), encoding="utf-8")
+print(f"Packed {len(portraits)} portraits in {len(bundle)} bytes")
+
 converted_names = set()
 before_total = after_total = 0
 for relative in TARGETS:

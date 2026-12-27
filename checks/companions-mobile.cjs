@@ -39,7 +39,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    assert.equal(await p.locator('.island-mate-tile').count(),17,width+' should show all companions');
    assert.equal(await p.locator('.island-mate-tile').first().getAttribute('data-id'),'bear');
    const images=await p.locator('.island-mate-tile img').evaluateAll(async elems=>Promise.all(elems.map(async img=>{
-     img.loading='eager';
+     if(img.loading!=='eager') throw Error('Picker must load all portraits on open');
      if(!img.complete) await new Promise(resolve=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',resolve,{once:true});});
      return {src:img.getAttribute('src'),ok:img.naturalWidth>0};
    })));

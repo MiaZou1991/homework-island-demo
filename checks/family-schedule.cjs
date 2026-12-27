@@ -24,7 +24,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    upgrade:document.querySelector('script[src^="upgrade.js"]')?.getAttribute('src'),
    today:document.querySelector('link[href^="today-fidelity.css"]')?.getAttribute('href')
  }));
- for(const [key,ref] of Object.entries(versioned)){const expected=key==='upgrade'?/20261227-1$/:/20261109-empty-packing-20261109b/;assert.match(ref||'',expected,key+' needs cache-busted asset URL so Safari sees the release');}
+ for(const [key,ref] of Object.entries(versioned)){const expected=key==='upgrade'?/20261227-2$/:/20261109-empty-packing-20261109b/;assert.match(ref||'',expected,key+' needs cache-busted asset URL so Safari sees the release');}
 await p.locator('.cp-title').waitFor();await p.locator('#island-loader').waitFor({state:'detached'});await p.evaluate(()=>document.fonts.ready);
  const type=await p.evaluate(()=>{
    const title=getComputedStyle(document.querySelector('.cp-agenda-head h2'));
@@ -75,4 +75,4 @@ await p.locator('.cp-title').waitFor();await p.locator('#island-loader').waitFor
  await p.locator('[data-up="add-menu"]').click();await p.locator('#fs-sentence').fill('测试无时间安排');await p.locator('.fs-save').click();const card=p.locator('.cp-item').filter({hasText:'测试无时间安排'});assert.match(await card.innerText(),/时间未定/);await p.reload();await p.locator('.cp-item').filter({hasText:'测试无时间安排'}).click();await p.locator('[data-up="edit-event"]').click();await p.locator('[data-up="small-event-delete"]').click();await p.locator('[data-up="small-event-remove"]').click();assert.equal(await p.locator('.cp-item').filter({hasText:'测试无时间安排'}).count(),0);
  await p.locator('.cp-title [data-up="plan-range"]').click();assert.ok(await p.locator('.cp-calendar.monthly .cp-day').count()>=28);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);console.log('PASS',width);await p.close();
-}await browser.close()})().catch(e=>{console.error(e);process.exit(1)});
+}await require('./planner.cjs')(browser,'http://127.0.0.1:8189/',false);await browser.close()})().catch(e=>{console.error(e);process.exit(1)});

@@ -3817,9 +3817,7 @@ function applyDayNightTheme() {
     const sunEl = document.querySelector('.scene-sun');
     if (sunEl) sunEl.textContent = '☀️';
 
-    // 状态栏配色固定为天空顶部色（与 style.css / html 里的 theme-color 一致）
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', '#8FD6FF');
+    // Each entry owns its theme-color. Keep the artwork and system tint in sync.
 
     return false;
 }
