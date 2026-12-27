@@ -66,3 +66,12 @@ body[data-mode=child]:has(#journal) .phone > .tf-world-main {
 #journal .journal-main b {max-width:4em}
 #journal .tf-task-steps {display:none}
 #up-dialog.journal-all-dialog .up-row-main b {white-space:normal;overflow-wrap:anywhere;display:block;max-height:none}
+
+.cp-page .cp-hw-state {font-size:12px;color:#765537}
+.cp-page .cp-hw-state.done {color:#26744c}
+.cp-page .cp-hw-state.pending {color:#975412}
+@container (max-width:350px) {
+ #journal .journal-card-head {gap:6px}
+ #journal .journal-count {font-size:12px}
+ #journal .journal-all {font-size:14px}
+}

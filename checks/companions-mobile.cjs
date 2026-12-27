@@ -4,6 +4,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{
  const browser=await chromium.launch({headless:true,channel:'chrome'});
  try{
+  await require('./journal-mobile.cjs')(browser);
   for(const width of [320,375,390,430]){
    const p=await browser.newPage({viewport:{width,height:850},deviceScaleFactor:width===390?3:2});
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
@@ -32,35 +33,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    assert.ok(Math.abs(parseFloat(scene.artPositionY))<1,'anchor scene to top '+width);
    assert.ok(Math.abs(scene.heroHeight-(width*.90))<2,'move dock and task content with artwork '+width);
    assert.ok(scene.logoTop>=22&&scene.logoTop<=29,'logo and points remain safe '+width);
-   const positions=await p.evaluate(()=>{
-     const list=document.querySelector('.journal-task-list');
-     const original=[...list.childNodes];
-     const mate=document.querySelector('.journal-mate');
-     const result=[0,3,10].map(count=>{
-       list.replaceChildren(...Array.from({length:count},()=>Object.assign(document.createElement('div'),{className:'journal-row',textContent:'数学'})));
-       const rect=mate.getBoundingClientRect();
-       const bg=document.querySelector('.tf-world-main').getBoundingClientRect();
-       return [(rect.left+rect.width*.5-bg.left)/bg.width,(rect.top+rect.height*.90-bg.top)/bg.width];
-     });
-     list.replaceChildren(...original);
-     return result;
-   });
-   for(const [x,y] of positions) assert.ok(Math.abs(x-.18)<.01&&Math.abs(y-.815)<.01,'feet on dock '+width);
    await p.screenshot({path:'/tmp/companions-gallery-home-'+width+'.png'});
-   // Exercise the real delegated action: Today -> View all -> Schedule, selected to today.
-   // The fixture has three homework items; the action is injected only in this QA run
-   // because production correctly hides it when there are three or fewer items.
-   await p.evaluate(()=>{
-     const head=document.querySelector('#journal .journal-card-head');
-     const b=document.createElement('button');b.type='button';b.className='journal-all';b.dataset.up='all-tasks';b.textContent='查看全部 ›';head.append(b);
-   });
-   await p.locator('#journal [data-up="all-tasks"]').click();
-   await p.locator('.cp-title h1').waitFor();
-   assert.equal(await p.locator('.cp-title h1').innerText(),'小岛日程','查看全部 routes to schedule');
-   assert.equal(await p.locator('.cp-date-nav [aria-current="date"]').count(),1,'schedule highlights today');
-   await p.locator('[data-up="filter"][data-filter="homework"]').click();
-   assert.equal(await p.locator('.cp-item').count(),3,'schedule shows every homework item in the selected day');
-   assert.equal(await p.locator('.cp-item-time').first().innerText(),'作业','homework filter is active');
    await p.locator('button[data-up="mate-picker"]').first().click();
    await p.locator('.island-mate-grid').waitFor();
    assert.equal(await p.locator('.island-mate-tile').count(),17,width+' should show all companions');
