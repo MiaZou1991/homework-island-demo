@@ -4,7 +4,8 @@ module.exports=async function verifyJournal(browser){
  const html=require('./journal-preview.cjs')(),file='/tmp/island-journal-review.html';
  fs.writeFileSync(file,html);
  console.log('Journal offline HTML sha256',crypto.createHash('sha256').update(html).digest('hex'));
- for(const [width,height] of [[320,640],[375,812],[390,844],[430,932]]){
+ const failures=[];
+ for(const [width,height] of [[390,844],[375,812],[320,640],[430,932]]){
   const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:2,isMobile:true,hasTouch:true,timezoneId:'Asia/Shanghai',offline:true});
   p.setDefaultTimeout(6000);
   const errors=[];
@@ -81,11 +82,12 @@ module.exports=async function verifyJournal(browser){
    await tap('.up-nav [data-up=island]');const world=p.frameLocator('#upgrade-root iframe');
    await world.locator('#world').waitFor();await world.locator('#loading').waitFor({state:'hidden'});
    await world.locator('#mapToggle').tap();
-   assert.equal(await world.locator('#mapToggle').innerText(),'继续漫步');
+   await world.getByRole('button',{name:'继续漫步'}).waitFor();
    await tap(home);
    assert.deepEqual(errors,[]);
    console.log('PASS standalone journal, real 0/3/10, filters, dates, complete/undo, reminders, mood, companions, island',width);
-  }catch(e){await p.screenshot({path:'/tmp/companions-gallery-review-'+width+'-failed.png'});console.error('Journal failed',width,errors.slice(0,5));throw e}
+  }catch(e){await p.screenshot({path:'/tmp/companions-gallery-review-'+width+'-failed.png'});console.error('Journal failed',width,errors.slice(0,5),e);failures.push(width)}
   finally{await p.close()}
  }
+ assert.deepEqual(failures,[],'All four standalone widths must pass');
 };
