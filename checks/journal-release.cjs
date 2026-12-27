@@ -10,7 +10,7 @@ const version = /journal\.css\?v=([\d-]+)/.exec(build('child.html').toString())[
 async function verifyFiles(browser) {
  const api = await browser.newContext({serviceWorkers:'block'});
  try {
-  for (const name of ['child.html','parent.html','upgrade.js','journal.css','island-sw.js','our-island.html','our-island.css']) {
+  for (const name of ['child.html','parent.html','upgrade.js','app.js','journal.css','island-sw.js','our-island.html','our-island.css']) {
    const path = name + (/\.(js|css)$/.test(name) && name!=='island-sw.js' ? '?v='+version : '');
    const expected = build(name);
    const deadline = Date.now()+(live?150000:10000);
