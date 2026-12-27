@@ -14,6 +14,13 @@ module.exports=async function verifyJournal(browser){
   const l=s=>p.locator(s),tap=s=>l(s).tap(),shot=async name=>{
    await p.evaluate(async()=>{await document.fonts.ready;await Promise.all(Array.from(document.images).filter(i=>i.getBoundingClientRect().width>0&&i.getBoundingClientRect().top<innerHeight).map(i=>i.decode()))});
    await p.screenshot({path:'/tmp/companions-gallery-review-'+width+'-'+name+'.png'});
+   // One compact review pair for the QA record after the short-lived PNG artifact expires.
+   if(width===390){
+    const thumb=await p.screenshot({type:'jpeg',quality:76,scale:'css'});
+    console.log('::group::Offline review thumbnail '+name);
+    for(const part of thumb.toString('base64').match(/.{1,4096}/g))console.log('review-'+name+' '+part);
+    console.log('::endgroup::');
+   }
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1 && Math.abs(document.querySelector('.up-nav').getBoundingClientRect().bottom-innerHeight)<2),'bounds '+name);
   };
   const home='.up-nav [data-up=today]',plan='.up-nav [data-up=plan]',all='#journal [data-up=all-tasks]',tasks='.cp-item[data-up=task]',current='.cp-calendar .cp-day[aria-current=date][aria-pressed=true]';
@@ -73,7 +80,9 @@ module.exports=async function verifyJournal(browser){
    await tap('.island-mate-tile[data-id=mouse]');await l('.journal-mate img').evaluate(i=>i.decode());
    await tap('.up-nav [data-up=island]');const world=p.frameLocator('#upgrade-root iframe');
    await world.locator('#world').waitFor();await world.locator('#loading').waitFor({state:'hidden'});
-   await world.locator('#mapToggle').tap();await tap(home);
+   await world.locator('#mapToggle').tap();
+   assert.equal(await world.locator('#mapToggle').innerText(),'继续漫步');
+   await tap(home);
    assert.deepEqual(errors,[]);
    console.log('PASS standalone journal, real 0/3/10, filters, dates, complete/undo, reminders, mood, companions, island',width);
   }catch(e){await p.screenshot({path:'/tmp/companions-gallery-review-'+width+'-failed.png'});console.error('Journal failed',width,errors.slice(0,5));throw e}

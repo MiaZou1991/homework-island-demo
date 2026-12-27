@@ -12,7 +12,7 @@ function uri(p){
 }
 const script=js=>'<script>'+js.replace(/<\/script/gi,'<\\/script')+'</script>';
 const css=p=>'<style>'+read(p).replace(/url\(['"]?(assets\/[^)'"]+)['"]?\)/g,(_,a)=>'url("'+uri(a)+'")')+'</style>';
-const inline=s=>s.replace(/<link rel="stylesheet" href="([^"?]+)[^"]*">/g,(_,p)=>css(p))
+const inline=s=>s.replace('href="index.html"','href="#journal"').replace(/<link rel="stylesheet" href="([^"?]+)[^"]*">/g,(_,p)=>css(p))
  .replace(/<link rel="(?:preload|manifest)"[^>]*>/g,'')
  .replace(/src="(assets\/[^"]+)"/g,(_,p)=>'src="'+uri(p)+'"');
 function fixture(d,date,count){
@@ -55,7 +55,7 @@ function build(){
    .replace('(pages[ui.route]||today)(d);','(pages[ui.route]||today)(d));')
    .replace('d.innerHTML=`<div class="up-dialog-header">','d.innerHTML=previewMarkup(`<div class="up-dialog-header">')
    .replace('${content}</div>`;if(child)', '${content}</div>`);if(child)')
-   .replace('src="assets/brand/kaixin-logo-final.webp"','src="${previewArt[\'assets/brand/kaixin-logo-final.webp\']}"')
+   .replaceAll('src="assets/brand/kaixin-logo-final.webp"','src="${previewArt[\'assets/brand/kaixin-logo-final.webp\']}"')
    .replace("img.src='assets/hd/dialogs-v3/'+name+'.webp'","img.src=previewArt['assets/hd/dialogs-v3/'+name+'.webp']")
    .replace("header.querySelector('.up-brand').href='child.html?preview=1'", "header.querySelector('.up-brand').href='#journal'")
    .replace("header.querySelector('.up-mode-switch').href=(child?'parent':'child')+'.html?preview=1'","header.querySelector('.up-mode-switch').remove()");
