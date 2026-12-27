@@ -29,6 +29,7 @@ jobs:
         run: |
           python3 -m http.server 8190 --bind 127.0.0.1 --directory build/pages >/tmp/kaixin-pages-perf-server.log 2>&1 &
           node checks/loading-performance.cjs
+          node checks/journal-release.cjs
       - name: Install fonts for mobile rendering
         run: |
           sudo apt-get update -qq
