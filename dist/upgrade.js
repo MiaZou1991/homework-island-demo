@@ -22,6 +22,12 @@ function companionStrip(d){const b=companion(d);return `<div class="up-companion
 function matePicker(task=null){if(child){childMatePicker(task);return;}ui.mateReturnTask=task;modal(`<div class="up-eyebrow">一起写作业的小岛伙伴</div><h1>今天想和谁一起？</h1><p class="up-muted">认识新伙伴后，就可以邀请它陪你完成今天的任务，不需要积分。</p>${mateCards(data(),true)}`);}
 function earnedPreview(d,h){return Number(h.points)||0;}
 function dayItems(d,day=ui.date){return buildDayTimeline(d,new Date(day+'T12:00:00')).items;}
+/* School imports are dated events. Only group them for display. Keep the
+   original key, detail view, checklist, permissions and editing scope. */
+function termLesson(v){return /^term\d+-\d{4}-\d{2}-\d{2}-\d{1,2}:\d{2}-\d+$/.test(v.id);}
+function category(it){return it.kind==='event'&&termLesson(it.ev)?'class':it.kind;}
+function monthDay(day){return (+day.slice(5,7))+'月'+(+day.slice(-2))+'日';}
+const matePortraits={};
 function nextProject(d){return projects.find(p=>!d.demoGrowth.buildings.includes(p.id));}
 function stage(d){return projects.filter(p=>d.demoGrowth.buildings.includes(p.id)).length;}
 function scene(d,cls=''){return `<img class="up-scene-image ${cls}" src="assets/island-stage-${stage(d)}.png" alt="${stage(d)===0?'等待建设的海岛':`已完成 ${stage(d)} 处建设的海岛`}" fetchpriority="${ui.route==='island'?'high':'auto'}" loading="lazy" decoding="async">`;}
@@ -47,7 +53,7 @@ function childMatePicker(task=null,tab='all'){
  const tiles=items.map(m=>{
   const owned=isMateOwned(d,m),selected=cast[active.emoji]?.[0]===m.id;
   const status=selected?'陪伴中':owned?'请来陪伴':'尚未相遇';
-  return button(`<img src="${attr(m.src)}" alt="" loading="lazy" decoding="async"><b>${e(m.name)}</b><small>${status}</small>${selected?'<span class="island-mate-check" aria-hidden="true">✓</span>':''}`,
+  return button(`<img src="${attr(matePortraits[m.id]||m.src)}" alt="" loading="eager"><b>${e(m.name)}</b><small>${status}</small>${selected?'<span class="island-mate-check" aria-hidden="true">✓</span>':''}`,
     'choose-mate','island-mate-tile',
     `data-id="${attr(m.id)}" data-picker="true" aria-label="${attr(m.name)}，${selected?'正在陪伴':owned?'选择陪伴':'认识并邀请'}" aria-pressed="${selected}" ${selected?'disabled':''}`);
  }).join('');
@@ -126,7 +132,7 @@ function tfHomeworkParts(raw){
  return {intro,steps};
 }
 function hdToday(d){
- const day=todayStr(),all=dayItems(d,day),tasks=all.filter(x=>x.kind==='homework'),complete=tasks.filter(x=>x.done).length,classes=all.filter(x=>x.kind==='class'),packing=classes.find(x=>IslandReminders.status(x,day)!=='已结束')||classes[0],pack=packing&&IslandReminders.details(packing);
+ const day=todayStr(),all=dayItems(d,day),tasks=all.filter(x=>x.kind==='homework'),complete=tasks.filter(x=>x.done).length,classes=all.filter(x=>category(x)==='class'),packing=classes.find(x=>IslandReminders.status(x,day)!=='已结束')||classes[0],pack=packing&&IslandReminders.details(packing);
  // Keep short lists stable. For longer days, surface work the child can do next.
  const priority = it => it.done ? 2 : it.hw.pendingApproval ? 1 : 0;
  const visible = tasks.length <= 3 ? tasks : [...tasks].sort((a,b)=>priority(a)-priority(b)).slice(0,3);
@@ -134,8 +140,8 @@ function hdToday(d){
  const courseBring=FamilySchedule.packingItems(packing?[packing]:[]);
  const reference=typeof ISLAND_REFERENCE_PREVIEW!=='undefined'&&ISLAND_REFERENCE_PREVIEW;
  return `<div id="journal" class="tf-today"><section class="tf-hero" aria-label="今日任务小岛">${reference?'<div class="tf-status" aria-hidden="true"><span>9:41</span><span>▂▃▅ ▰</span></div>':''}<header class="tf-top"><a class="tf-brand" href="${ISLAND_PREVIEW?'child.html?preview=1'+(reference?'&design=original':''):'child.html'}" aria-label="开心岛首页"><img class="tf-wordmark" src="assets/brand/kaixin-logo-final.webp" alt="开心岛"></a>${ISLAND_PREVIEW?'':'<a href="./parent.html" style="position:relative;z-index:4;pointer-events:auto;background:#fff9ebdf;border-radius:20px;color:#64482c;padding:7px 10px;font-size:14px;white-space:nowrap">家长端 ›</a>'}</header><button type="button" class="journal-mate" data-up="mate-picker" aria-label="更换陪伴伙伴，当前${attr(companion(d).name)}">${buddy(d,"tf-companion-art")}</button></section>
- <div class="journal-panels"><div class="journal-paper"><section class="journal-card journal-homework" aria-label="今日作业"><div class="journal-card-head"><h1>今日作业</h1>${tasks.length?`<span class="journal-count">完成 ${complete} / ${tasks.length}</span>`:''}${tasks.length>3?button('查看全部 ›','all-tasks','journal-all'):''}</div><div class="journal-task-list">${homework||'<p class="tf-empty">今天没有作业，去岛上玩吧！</p>'}</div><div class="journal-quick-actions">${button(todayIcon('mood')+'<b>记心情</b><span>›</span>','journal-edit','journal-quick','aria-label="记心情"')}${button(todayIcon('companions')+'<b>陪伴伙伴</b><span>›</span>','mate-picker','journal-quick','aria-label="陪伴伙伴"')}</div></section></div>
- ${packing?`<button class="tf-reminder ${courseBring.length?'':'journal-course-only'}" data-up="class" data-id="${attr(packing.id)}" aria-label="${attr(pack.start)} ${attr(pack.name)} ${courseBring.length?'携带提醒':'课程提醒'}"><span class="journal-course-icon">${todayIcon('course')}</span><span class="journal-course-copy"><time>${e(pack.start||'待定')}</time><b>${e(pack.name)}</b></span>${courseBring.length?`<span class="journal-reminder-divider"></span><span class="journal-bring-icon" aria-hidden="true"><img class="tf-backpack-art" src="assets/hd/course/backpack.webp" alt=""></span><span class="journal-bring-copy"><b>记得携带</b><small>${e(courseBring.join(' · '))}</small></span>`:''}<span class="journal-chevron" aria-hidden="true">›</span></button>`:`<button class="tf-reminder journal-no-course" data-up="plan">${todayIcon('course')}<span>今天没有课程提醒</span><span class="journal-chevron">›</span></button>`}</div></div>`;
+ <div class="journal-panels"><div class="journal-paper${tasks.length?'':' journal-rest'}"><section class="journal-card journal-homework" aria-label="今日作业"><div class="journal-card-head"><h1>今日作业</h1>${tasks.length?`<span class="journal-count">完成 ${complete} / ${tasks.length}</span>`:''}${tasks.length>3?button('查看全部 ›','all-tasks','journal-all'):''}</div><div class="journal-task-list">${homework||'<p class="tf-empty">今天没有作业，去岛上玩吧！</p>'}</div><div class="journal-quick-actions">${button(todayIcon('mood')+'<b>记心情</b><span>›</span>','journal-edit','journal-quick','aria-label="记心情"')}${button(todayIcon('companions')+'<b>陪伴伙伴</b><span>›</span>','mate-picker','journal-quick','aria-label="陪伴伙伴"')}</div></section></div>
+ ${packing?`<button class="tf-reminder ${courseBring.length?'':'journal-course-only'}" data-up="${packing.kind}" data-id="${attr(packing.id)}" aria-label="${attr(pack.start)} ${attr(pack.name)} ${courseBring.length?'携带提醒':'课程提醒'}"><span class="journal-course-icon">${todayIcon('course')}</span><span class="journal-course-copy"><time>${e(pack.start||'待定')}</time><b>${e(pack.name)}</b></span>${courseBring.length?`<span class="journal-reminder-divider"></span><span class="journal-bring-icon" aria-hidden="true"><img class="tf-backpack-art" src="assets/hd/course/backpack.webp" alt=""></span><span class="journal-bring-copy"><b>记得携带</b><small>${e(courseBring.join(' · '))}</small></span>`:''}<span class="journal-chevron" aria-hidden="true">›</span></button>`:''}</div></div>`;
 }
 function today(d){
  if(child)return hdToday(d);
@@ -153,14 +159,51 @@ function childPlan(d){
  const week=new Date(anchor);week.setDate(week.getDate()-((week.getDay()+6)%7));
  const dates=Array.from({length:month?Math.ceil((((new Date(y,m,1).getDay()+6)%7)+new Date(y,m+1,0).getDate())/7)*7:7},(_,i)=>{const x=new Date(month?start:week);x.setDate(x.getDate()+i);return dateStr(x)});
  const items=dayItems(d).filter(x=>FamilySchedule.visible(x,ui.familyMember));
- const cells=dates.map((day,i)=>`<button type="button" class="cp-day ${day===ui.date?'selected':''} ${day.slice(0,7)!==ui.date.slice(0,7)?'outside':''}" data-up="day" data-date="${day}" aria-label="${attr(dateLabel(day))}" aria-pressed="${day===ui.date}" ${day===today?'aria-current="date"':''}>${month?'':`<small>周${['一','二','三','四','五','六','日'][i%7]}</small>`}<span>${+day.slice(-2)}</span></button>`).join('');
- const cards=items.map(it=>{const hw=it.kind==='homework',course=it.kind==='class',item=hw?it.hw:course?it.cls:it.ev,title=hw?item.content:course?item.name:item.title,time=hw?'作业':item.start||'时间未定',sub=hw?item.subject:course?'开心'+(item.place?' · '+item.place:''):FamilySchedule.members(item).map(x=>FamilySchedule.labels[x]).join(' · ');return `<button class="cp-item" data-up="${hw?'task':course?'class':'event'}" data-id="${attr(it.id)}"><span class="cp-item-time">${e(time)}</span><span class="cp-item-art">${hw?(hdSubject(item.subject)||todayIcon('homework')):`<img src="${FamilySchedule.art(title)}" alt="">`}</span><span class="cp-item-copy"><b>${e(title)}</b><small>${e(sub)}${hw?` · <span class="cp-hw-state ${it.done?'done':item.pendingApproval?'pending':'open'}">${it.done?'已完成':item.pendingApproval?'待确认':'未完成'}</span>`:''}</small>${course?'<em>固定课程</em>':''}</span><span class="cp-item-arrow" aria-hidden="true">›</span></button>`}).join('');
+ const cells=dates.map((day,i)=>`<button type="button" class="cp-day ${day===ui.date?'selected':''} ${month&&day.slice(0,7)!==ui.date.slice(0,7)?'outside':''}" data-up="day" data-date="${day}" aria-label="${attr(dateLabel(day))}" aria-pressed="${day===ui.date}" ${day===today?'aria-current="date"':''}>${month?'':`<small>周${['一','二','三','四','五','六','日'][i%7]}</small>`}<span>${+day.slice(-2)}</span></button>`).join('');
+ const cards=items.map(it=>{
+  const hw=it.kind==='homework',course=category(it)==='class',item=it.hw||it.cls||it.ev;
+  const title=hw?item.content:it.kind==='class'?item.name:item.title;
+  const time=hw?'作业':item.start||'时间未定';
+  const people=FamilySchedule.members(item).map(x=>FamilySchedule.labels[x]).join(' · ');
+  const sub=hw?item.subject:course?item.place||'':people;
+  const art=hw?hdSubject(item.subject)||todayIcon('homework'):(course&&hdSubject(title))||`<img src="${FamilySchedule.art(title)}" alt="">`;
+  return `<button class="cp-item" data-up="${hw?'task':it.kind}" data-id="${attr(it.id)}">
+    <span class="cp-item-time">${e(time)}</span><span class="cp-item-art">${art}</span>
+    <span class="cp-item-copy"><b>${e(title)}</b>${sub||hw?`<small>${e(sub)}${hw?` · <span class="cp-hw-state ${it.done?'done':item.pendingApproval?'pending':'open'}">${it.done?'已完成':item.pendingApproval?'待确认':'未完成'}</span>`:''}</small>`:''}</span>
+    <span class="cp-item-arrow" aria-hidden="true">›</span></button>`;
+ }).join('');
  const bring=FamilySchedule.packingItems(items);
  const packing=bring.map(name=>`<div><img src="assets/hd/ui/${({'泳帽':'item-swim-cap','泳衣':'item-swimsuit','水杯':'item-bottle','水壶':'item-bottle','绘本':'item-textbook','画笔':'item-markers'})[name]||'backpack'}.png" alt=""><span>${e(name)}</span></div>`).join('');
- return `<div class="cp-page"><header class="cp-header"><div class="cp-status" aria-hidden="true"><span>9:41</span><span>▂▃▅ ▰</span></div></header><div class="cp-title"><h1>小岛日程</h1><button type="button" data-up="plan-range" data-range="${month?'day':'month'}" aria-label="切换到${month?'周':'月'}视图">${month?'周视图':'月视图'} ›</button></div><div class="cp-date-nav">${button('‹','prev','',`aria-label="${month?'上个月':'上一周'}"`)}<strong>${month?`${y}年${m+1}月`:dateLabel(ui.date)}</strong>${button('›','next','',`aria-label="${month?'下个月':'下一周'}"`)}</div><div class="cp-calendar ${month?'monthly':'daily'}">${month?['一','二','三','四','五','六','日'].map(n=>`<span class="cp-month-weekday">周${n}</span>`).join(''):''}${cells}</div><div class="cp-filters" aria-label="家庭成员">${Object.entries(FamilySchedule.labels).map(([id,label])=>button(label,'family-filter','',`data-member="${id}" aria-pressed="${ui.familyMember===id}"`)).join('')}</div><section class="cp-paper" aria-label="当天安排"><div class="cp-agenda-head"><h2>${ui.date===today?'今天':'当天'}的安排 <span class="cp-count">${items.length}项</span></h2>${button('＋ 记一件事','add-menu','cp-add')}</div><div class="cp-agenda">${cards||'<div class="cp-empty"><img src="assets/characters/icon_book.png" alt=""><b>这一天还没有安排</b><p>给喜欢的事情留一点时间吧</p></div>'}</div></section>${bring.length?`<section class="cp-paper cp-packing" aria-label="携带物品提醒"><h2><img src="assets/hd/course/backpack.webp" alt="">出门记得带 <span class="cp-packing-count">${bring.length}件</span></h2><div class="cp-packing-list">${packing}</div></section>`:''}<section class="cp-seaside" aria-label="日历陪伴伙伴"><button type="button" class="cp-buddy-button" data-up="mate-picker" aria-label="更换陪伴伙伴，当前${attr(companion(d).name)}">${buddy(d,'cp-buddy-art')}<span>${e(companion(d).name)} · 换伙伴 ›</span></button><div class="cp-buddy-message"><span>${e(companion(d).name)}今天也陪着你！<br>一起把计划完成吧！</span>${ui.date!==today?button('回今天','reset-day','cp-today'):''}</div></section></div>`;
+ return `<div class="cp-page"><header class="cp-header"><div class="cp-status" aria-hidden="true"><span>9:41</span><span>▂▃▅ ▰</span></div></header><div class="cp-title"><h1>小岛日程</h1>${ui.date!==today?button('回今天','reset-day','cp-return'):''}<button type="button" data-up="plan-range" data-range="${month?'day':'month'}" aria-label="切换到${month?'周':'月'}视图">${month?'周视图':'月视图'} ›</button></div><section class="cp-week" aria-label="日历"><div class="cp-date-nav">${button('‹','prev','',`aria-label="${month?'上个月':'上一周'}"`)}<strong>${month?`${y}年${m+1}月`:dates[0].slice(0,7)!==dates[6].slice(0,7)?monthDay(dates[0])+' – '+monthDay(dates[6]):dateLabel(ui.date)}</strong>${button('›','next','',`aria-label="${month?'下个月':'下一周'}"`)}</div><div class="cp-calendar ${month?'monthly':'daily'}">${month?['一','二','三','四','五','六','日'].map(n=>`<span class="cp-month-weekday">周${n}</span>`).join(''):''}${cells}</div><div class="cp-filters" aria-label="家庭成员">${Object.entries(FamilySchedule.labels).map(([id,label])=>button(label,'family-filter','',`data-member="${id}" aria-pressed="${ui.familyMember===id}"`)).join('')}</div></section><section class="cp-paper" aria-label="当天安排"><div class="cp-agenda-head"><h2>${ui.date===today?'今天的安排':monthDay(ui.date)} <span class="cp-count">${items.length}项</span></h2>${button('＋ 记一件事','add-menu','cp-add')}</div><div class="cp-agenda">${cards||'<div class="cp-empty"><img src="assets/characters/icon_book.png" alt=""><b>这一天还没有安排</b><p>给喜欢的事情留一点时间吧</p></div>'}</div></section>${bring.length?`<section class="cp-paper cp-packing" aria-label="携带物品提醒"><h2><img src="assets/hd/course/backpack.webp" alt="">出门记得带 <span class="cp-packing-count">${bring.length}件</span></h2><div class="cp-packing-list">${packing}</div></section>`:''}<section class="cp-seaside" aria-label="日历陪伴伙伴"><button type="button" class="cp-buddy-button" data-up="mate-picker" aria-label="更换陪伴伙伴，当前${attr(companion(d).name)}">${buddy(d,'cp-buddy-art')}<span>${e(companion(d).name)} · 换伙伴 ›</span></button><div class="cp-buddy-message"><span>${e(companion(d).name)}今天也陪着你！<br>一起把计划完成吧！</span></div></section></div>`;
 }
 function plan(d){if(child)return childPlan(d);let anchor=new Date(ui.date+'T12:00:00'),dates=[];if(ui.range==='month'){const y=anchor.getFullYear(),m=anchor.getMonth();for(let i=1;i<=new Date(y,m+1,0).getDate();i++)dates.push(`${y}-${String(m+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`);}else{const start=new Date(anchor);start.setDate(start.getDate()-((start.getDay()+6)%7));for(let i=0;i<7;i++){let x=new Date(start);x.setDate(x.getDate()+i);dates.push(`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`);}}
-let items=dayItems(d).filter(x=>ui.planType==='all'||x.kind===ui.planType);return `<div class="up-eyebrow">${child?'给未来留一点期待':'一起把生活安排好'}</div><div class="up-heading"><h1>${child?'小岛日程':'安排'}</h1>${button(ui.range==='month'?'周视图':'月视图','range','up-link')}</div><div class="up-date-nav">${button('‹','prev','up-icon-button','aria-label="上一个区间"')}<b>${anchor.getFullYear()} 年 ${anchor.getMonth()+1} 月</b>${button('›','next','up-icon-button','aria-label="下一个区间"')}</div><div class="up-weekdays">${['一','二','三','四','五','六','日'].map(x=>`<span>${x}</span>`).join('')}</div><div class="up-calendar ${ui.range==='month'?'monthly':''}">${ui.range==='month'?'<span></span>'.repeat((new Date(anchor.getFullYear(),anchor.getMonth(),1).getDay()+6)%7):''}${dates.map(day=>`<button class="up-day ${ui.date===day?'selected':''}" data-up="day" data-date="${day}" aria-pressed="${ui.date===day}"><span>${+day.slice(-2)}</span><small>${dayItems(d,day).length?'·':' '}</small></button>`).join('')}</div><div class="up-section"><h2>${dateLabel(ui.date)}</h2>${button('回今天','reset-day','up-link')}</div><div class="up-filters">${[['all','全部'],['homework','作业'],['class','课程'],['event','日程']].map(([id,label])=>button(label,'filter','up-filter',`data-filter="${id}" aria-pressed="${ui.planType===id}"`)).join('')}</div>${items.map(row).join('')||'<div class="up-empty"><h2>这一天，还是空白的。</h2><p>给它安排一点值得期待的事吧。</p></div>'}${button('＋ '+(child?'添加一件事':'添加安排'),'add-menu','up-add')}${!child?`<div class="up-settings-links">${button('管理周期作业','recurring','up-secondary')}${button('管理固定课表','classes','up-secondary')}${button('智能录入作业','ocr','up-secondary')}</div>`:button('学习回顾与报告 ›','report','up-secondary')}`;}
+ const types={all:'全部',homework:'作业',class:'课程',event:'日程'};
+ const matches=x=>ui.planType==='all'||category(x)===ui.planType;
+ const daily=dayItems(d),items=daily.filter(matches),monthly=ui.range==='month';
+ const heading=!monthly&&dates[0].slice(0,7)!==dates[6].slice(0,7)
+   ?monthDay(dates[0])+' – '+monthDay(dates[6]):anchor.getFullYear()+' 年 '+(anchor.getMonth()+1)+' 月';
+ const cells=dates.map(day=>{
+   const marked=dayItems(d,day).some(matches);
+   return `<button class="up-day ${ui.date===day?'selected':''}" data-up="day" data-date="${day}" aria-label="${dateLabel(day)}" aria-pressed="${ui.date===day}" ${day===todayStr()?'aria-current="date"':''}><span>${+day.slice(-2)}</span><small>${marked?'•':''}</small></button>`;
+ }).join('');
+ const filters=Object.entries(types).map(([id,label])=>button(label,'filter','up-filter',`data-filter="${id}" aria-pressed="${ui.planType===id}"`)).join('');
+ const empty=ui.planType==='all'?'这一天还没有安排':'当天没有'+types[ui.planType];
+ const list=items.map(it=>{
+   if(category(it)!=='class')return row(it);
+   const item=it.cls||it.ev;
+   return `<button class="up-row lesson" data-up="${it.kind}" data-id="${attr(it.id)}"><time>${e(item.start||'待定')}</time><span class="up-row-main"><b>${e(item.name||item.title)}</b>${item.place?`<small>${e(item.place)}</small>`:''}</span><span class="up-row-state">${e(item.end?'至 '+item.end:'课程')}</span><span class="up-chevron">›</span></button>`;
+ }).join('');
+ return `<div class="up-heading"><h1>安排</h1>${button('＋ 添加安排','add-menu','plan-add')}</div>
+ <section class="parent-dates" aria-label="日历">
+ <div class="up-date-nav">${button('‹','prev','up-icon-button',`aria-label="上一${monthly?'个月':'周'}"`)}<b>${heading}</b>${button('›','next','up-icon-button',`aria-label="下一${monthly?'个月':'周'}"`)}</div>
+ <div class="up-weekdays">${['一','二','三','四','五','六','日'].map(x=>`<span>${x}</span>`).join('')}</div>
+ <div class="up-calendar ${monthly?'monthly':''}">${monthly?'<span></span>'.repeat((new Date(anchor.getFullYear(),anchor.getMonth(),1).getDay()+6)%7):''}${cells}</div>
+ <div class="parent-range">${button(monthly?'收起月历 ↑':'展开月历 ↓','range','up-link')}${ui.date!==todayStr()?button('回今天','reset-day','up-link'):''}</div></section>
+ <div class="up-section"><h2>${dateLabel(ui.date)}</h2><span>${items.length} 项</span></div>
+ <div class="up-filters">${filters}</div>
+ ${list||`<div class="up-empty"><p>${empty}</p>${daily.length?button('查看当天全部 '+daily.length+' 项','filter','up-link','data-filter="all"'):''}</div>`}
+ <div class="up-settings-links">${button('管理周期作业','recurring','up-secondary')}${button('管理固定课表','classes','up-secondary')}${button('智能录入作业','ocr','up-secondary')}</div>`;
+}
 function recurring(d){
  const tasks=[...(d.recurringTasks||[])].sort((a,b)=>Number(b.active!==false)-Number(a.active!==false));
  return `<div class="up-eyebrow">固定节奏，轻松安排</div><div class="up-heading"><h1>周期作业</h1><span class="up-balance">${tasks.filter(x=>x.active!==false).length} / ${tasks.length} 启用</span></div><p class="up-muted">在发布作业时选择周期，就会在指定日期自动生成。</p>${button('＋ 发布周期作业','publish','up-primary')}${tasks.length?`<div class="up-recurring-list">${tasks.map(t=>`<article class="up-recurring-card ${t.active===false?'is-paused':''}" data-recur-id="${attr(t.id)}"><div class="up-heading"><h2>${e(t.subject||'作业')}</h2><span class="up-balance">+${Number(t.points)||0} 分</span></div><p>${e(t.content||'')}</p><small>${e(cycleText(t))}${t.active===false?' · 已暂停':''}</small><div class="up-recurring-actions">${button('编辑','recur-edit','up-chip',`data-id="${attr(t.id)}"`)}${button(t.active===false?'恢复':'暂停','recur-toggle','up-chip',`data-id="${attr(t.id)}"`)}${button('删除','recur-delete','up-chip',`data-id="${attr(t.id)}"`)}</div></article>`).join('')}</div>`:'<div class="up-empty"><h2>还没有周期作业</h2><p>发布作业时勾选周期选项，就能按天、周或月自动安排。</p></div>'}`;
@@ -300,7 +343,12 @@ gotoParentView=function(view){if(!ready)return;if(view==='home')navigate('today'
 window.addEventListener('storage',ev=>{if(ev.key===DEMO_KEY){generateRecurringTasks();after();}});
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-up]');if(!b)return;const a=b.dataset.up,id=b.dataset.id;
  // Navigating and closing dialogs must not synchronously parse an attachment-heavy family snapshot twice.
-
+ if(a==='mate-tab'){childMatePicker(ui.mateReturnTask,b.dataset.tab);return;}
+ if(a==='mate-picker'){matePicker(b.dataset.task||null);return;}
+ if(a==='close'){document.getElementById('up-dialog')?.close();return;}
+ if(['today','plan','island','mates','room','family','journal','report','cloud'].includes(a)){navigate(a);return;}
+ if(a==='plan-range'){ui.range=b.dataset.range==='month'?'month':'day';render();return;}if(a==='day'){ui.date=b.dataset.date;render();return;}if(a==='reset-day'){ui.date=todayStr();render();return;}if(a==='range'){ui.range=ui.range==='week'?'month':'week';render();return;}if(a==='filter'){ui.planType=b.dataset.filter;render();return;}
+ if(a==='prev'||a==='next'){let x=new Date(ui.date+'T12:00:00');if(ui.range==='month')x.setMonth(x.getMonth()+(a==='next'?1:-1),1);else x.setDate(x.getDate()+(a==='next'?1:-1)*7);ui.date=dateStr(x);render();return;}
  const d=data();
  if(a==='family-filter'){ui.familyMember=b.dataset.member;render();return;}
  if(a==='small-event-edit'){smallEventEditor(id);return;}
@@ -320,8 +368,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-up]');if
  }
  if(a==='all-tasks'){modal(`<h1>全部任务</h1>${dayItems(d,todayStr()).filter(x=>!child||FamilySchedule.visible(x,'child')).map(row).join('')}`);return;}
  if(a==='explore'){navigate('island');ui.project=b.dataset.project;render();return;}
- if(a==='mate-tab'){childMatePicker(ui.mateReturnTask,b.dataset.tab);return;}
- if(a==='mate-picker'){matePicker(b.dataset.task||null);return;}
+
  if(a==='continue-homework'){continueHomework();return;}
  if(child&&['build','room-edit','room-slot','room-action','room-zone','remove','item'].includes(a)&&!DemoCore.homeworkProgress(d).complete){ui.roomEdit=false;showToast('先完成今日作业，再建设小岛或布置房间。');continueHomework();return;}
  if(a==='journal-edit'){journalEditor(b.dataset.date||todayStr());return;}
@@ -330,16 +377,16 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-up]');if
  if(a==='journal-save'){const draft=ui.journalDraft;if(!draft)return;draft.text=document.getElementById('up-journal-text').value;try{DemoCore.saveJournal(d,{day:draft.day,mood:draft.mood,text:draft.text});saveData(d);ui.journalDraft=null;document.getElementById('up-dialog')?.close();render();showToast('这段小记录，已经好好保存了。');}catch(err){document.getElementById('up-journal-error').textContent=err.message;}return;}
  if(a==='family-settings'&&!child){navigate('family-settings');return;}
  if(a==='back'){navigate(ui.subpageOrigin||(child?'island':'family'));return;}
- if(['today','plan','island','mates','room','family','journal','report','cloud'].includes(a)){navigate(a);return;}
+
  if(['achieve','shop','reward','classes','review'].includes(a)){document.getElementById('up-dialog')?.close();legacy(a);return;}
- if(a==='close'){document.getElementById('up-dialog')?.close();return;}
+
  if(a==='task'){taskDetail(id);return;}
  if(a==='complete'||a==='approve'){completeHomework(id);return;}
  if(a==='revise'){let h=d.homework.find(x=>x.id===id);if(h){h.pendingApproval=false;saveData(d);after();taskDetail(id);}return;}
  if(a==='undo'){undoHomework(id);document.getElementById('up-dialog')?.close();return;}
  if(a==='receipt'){let h=d.homework.find(x=>x.id===id);if(h){h.rewardUnseen=false;saveData(d);showReceipt(d.demoGrowth.receipts['homework|'+id],h);}return;}
  if(a==='class'){const c=d.classes.find(x=>x.id===id);if(c){modal(`<div class="up-eyebrow">课程与准备</div><h1>${e(c.name)}</h1><div id="up-course-content"></div>${!child?button('编辑课程','edit-class','up-secondary',`data-id="${attr(id)}"`):''}`);const it=dayItems(d).find(x=>x.kind==='class'&&x.id===id)||{cls:c,date:ui.date,checkin:classCheckin(d,id,ui.date),done:!!classCheckin(d,id,ui.date)?.done};document.getElementById('up-course-content').innerHTML=renderTlClass({...it,date:ui.date},mode);}return;}
- if(a==='event'){const v=d.events.find(x=>x.id===id);if(v){modal(`<div class="up-eyebrow">${v.owner==='child'?'自己安排的':'家长安排'}</div><h1>${e(v.title)}</h1><div id="up-event-content"></div>${(!child||v.owner==='child'?button('编辑日程','edit-event','up-secondary',`data-id="${attr(id)}"`):'')}`);document.getElementById('up-event-content').innerHTML=renderTlEvent({ev:v,date:ui.date,done:v.done},mode);}return;}
+ if(a==='event'){const v=d.events.find(x=>x.id===id);if(v){modal(`<div class="up-eyebrow">${termLesson(v)?'学期课程':v.owner==='child'?'自己安排的':'家长安排'}</div><h1>${e(v.title)}</h1><div id="up-event-content"></div>${(!child||v.owner==='child'?button('编辑日程','edit-event','up-secondary',`data-id="${attr(id)}"`):'')}`);document.getElementById('up-event-content').innerHTML=renderTlEvent({ev:v,date:v.date,done:v.done},mode);}return;}
  if(a==='parent-signout'){exitParent(b);return;}
  if(a==='sync-details'){window.IslandSync?.openPanel?.();return;}
  if(a==='sync-now'){window.IslandSync?.pull?.().catch(()=>showToast('云端暂时不可用，请稍后重试'));return;}
@@ -351,8 +398,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-up]');if
  if(a==='recur-edit'){openRecurEditor(id);return;}
  if(a==='recur-toggle'){toggleRecurTemplate(id);return;}
  if(a==='recur-delete'){deleteRecurTemplate(id);return;}
- if(a==='plan-range'){ui.range=b.dataset.range==='month'?'month':'day';render();return;}if(a==='day'){ui.date=b.dataset.date;render();return;}if(a==='reset-day'){ui.date=todayStr();render();return;}if(a==='range'){ui.range=ui.range==='week'?'month':'week';render();return;}if(a==='filter'){ui.planType=b.dataset.filter;render();return;}
- if(a==='prev'||a==='next'){let x=new Date(ui.date+'T12:00:00');if(ui.range==='month')x.setMonth(x.getMonth()+(a==='next'?1:-1),1);else x.setDate(x.getDate()+(a==='next'?1:-1)*7);ui.date=dateStr(x);render();return;}
+
  if(a==='project'){ui.project=b.dataset.project;render();return;}if(a==='next-project'){ui.project=nextProject(d)?.id||'garden';render();return;}
  if(a==='build'){const p=nextProject(d);if(!p||p.id!==b.dataset.project||d.demoGrowth.construction<p.cost)return;d.demoGrowth.construction-=p.cost;d.demoGrowth.buildings.push(p.id);saveData(d);render();modal(`<div class="up-build-celebrate">${image('sprout')}</div><h1 class="up-center">${e(p.name)}，建好了！</h1><p class="up-muted up-center">每一份努力，都让小岛多了一点变化。</p><div class="up-build-preview">${scene(d)}</div>${button('回到我们的岛','island','up-primary')}`);return;}
  if(a==='choose-mate'){

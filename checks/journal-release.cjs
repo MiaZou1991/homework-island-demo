@@ -101,6 +101,7 @@ async function check(browser,width,height){
  const browser=await chromium.launch({channel:'chrome'});
  try{
   await verifyFiles(browser);
+  await require('./planner.cjs')(browser,base,true);
   for(const [width,height] of [[390,844],[320,640],[375,812],[430,932],[1280,900]])await check(browser,width,height);
  } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
