@@ -1,5 +1,12 @@
 # 开心岛 · GitHub 发布说明
 
+## 2026-12-27｜儿童端手账、日程与小岛 · 20261227-1
+
+- [PR #56](https://github.com/MiaZou1991/homework-island-demo/pull/56) 将首页调整为手账。今日作业最多列出 3 条，进度统计全部作业。「查看全部」进入小岛日程，选中今天和全家。日程标注作业状态，周视图以七天为单位翻页。
+- 课程与携带物品保持只读。保留原海岛、Logo、字体、伙伴和小岛漫步，更新静态资源版本。家庭登录、同步与数据库结构不变。示例生成器仅用于验证。
+- [发布工作流](https://github.com/MiaZou1991/homework-island-demo/actions/workflows/pages.yml) 先验证构建，再发布并核对网站文件和交互，结果见对应运行记录。正式入口为[儿童端](https://miazou1991.github.io/homework-island-demo/child.html)和[家长端](https://miazou1991.github.io/homework-island-demo/parent.html)。浏览器测试使用独立会话和示例数据。
+- 回退基线为 `bc00665e64326f8a9dbe7d7b1c5d76690811e442`。需要回退时通过新 PR 撤销本次变更，按发布流程验证。无需清除家庭数据。
+
 ## 2026-11-09｜16位陪伴伙伴偏瘦版 v7（已确认视觉）
 
 - **需求**：用户在已上线 v6 的基础上反馈伙伴稍胖，确认更轻盈的16位新造型，要求直接替换。

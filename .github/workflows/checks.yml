@@ -29,6 +29,7 @@ jobs:
         run: |
           python3 -m http.server 8190 --bind 127.0.0.1 --directory build/pages >/tmp/kaixin-pages-perf-server.log 2>&1 &
           node checks/loading-performance.cjs
+          node checks/journal-release.cjs
       - name: Install fonts for mobile rendering
         run: |
           sudo apt-get update -qq
@@ -46,6 +47,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: companion-gallery-mobile-qa
-          path: /tmp/companions-gallery-*.png
+          path: |
+            /tmp/companions-gallery-*.png
+            /tmp/island-journal-review.html
           if-no-files-found: ignore
           retention-days: 3

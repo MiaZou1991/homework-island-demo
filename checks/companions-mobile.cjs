@@ -4,6 +4,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{
  const browser=await chromium.launch({headless:true,channel:'chrome'});
  try{
+  await require('./journal-mobile.cjs')(browser);
   for(const width of [320,375,390,430]){
    const p=await browser.newPage({viewport:{width,height:850},deviceScaleFactor:width===390?3:2});
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
@@ -20,7 +21,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
        artSize:original.backgroundSize,phoneImage:phone.backgroundImage,
        heroHeight:hero.height,logoTop:top.top};
    });
-   const lift=Math.min(44,Math.max(34,width/10));
+
    assert.equal(scene.worldDisplay,'block','independent extension layer visible '+width);
    assert.ok(scene.extendedImage.includes('island-world-panoramic-v2.webp'),'cloud, mountain and ocean extension '+width);
    const photoLoaded=await p.evaluate(async()=>{const i=new Image();i.src='assets/hd/island-world-panoramic-v2.webp';try{await i.decode();return {w:i.naturalWidth,h:i.naturalHeight};}catch{return {w:0,h:0};}});
@@ -29,8 +30,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    assert.ok(scene.artImage.includes('today-island-reference-v1.webp'),'original island stays intact '+width);
    assert.equal(scene.phoneImage,'none','scene no longer attached to phone background '+width);
    assert.equal(scene.artSize,'100% auto','retain native island artwork proportions '+width);
-   assert.ok(Math.abs(parseFloat(scene.artPositionY)+lift)<1,'lift original scenery layer '+width);
-   assert.ok(Math.abs(scene.heroHeight-(width*.93-lift))<2,'move dock and task content with artwork '+width);
+   assert.ok(Math.abs(parseFloat(scene.artPositionY))<1,'anchor scene to top '+width);
+   assert.ok(Math.abs(scene.heroHeight-(width*.90))<2,'move dock and task content with artwork '+width);
    assert.ok(scene.logoTop>=22&&scene.logoTop<=29,'logo and points remain safe '+width);
    await p.screenshot({path:'/tmp/companions-gallery-home-'+width+'.png'});
    await p.locator('button[data-up="mate-picker"]').first().click();
