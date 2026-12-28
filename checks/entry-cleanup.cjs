@@ -49,35 +49,59 @@ module.exports=async function entryCheck(browser){
   await p.getByRole('button',{name:'重新加载小岛'}).waitFor();
   assert.equal(await p.locator('.phone').isVisible(),false);
   assert.equal(await p.locator('.tabbar').count(),0);
-  await p.goto(base+'test.html');
-  await p.evaluate(async()=>{
+  await p.close();
+  // Use a fresh tab with no Playwright interception when testing real SW requests.
+  const swPage=await ctx.newPage();
+  swPage.setDefaultTimeout(10000);
+  swPage.on('pageerror',e=>console.log('boot error',e.message));
+  swPage.on('requestfailed',r=>console.log('boot failed',r.url().split('/').pop(),r.failure()?.errorText));
+  swPage.on('response',r=>{if(r.request().resourceType()==='document')console.log('entry',r.status(),r.fromServiceWorker())});
+  await swPage.goto(base+'test.html');
+  await swPage.evaluate(async()=>{
    await navigator.serviceWorker.register('island-sw.js',{updateViaCache:'none'});
    await navigator.serviceWorker.ready;
    localStorage.setItem('pending-test','keep');
   });
-  await p.waitForFunction(()=>navigator.serviceWorker.controller);
-  assert.ok(await p.evaluate(async()=> (await caches.keys()).some(k=>k.endsWith('previous'))));
+  await swPage.waitForFunction(()=>navigator.serviceWorker.controller);
+  assert.ok(await swPage.evaluate(async()=> (await caches.keys()).some(k=>k.endsWith('previous'))));
   older=false;
-  await p.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
-  await p.waitForFunction(async version=>{
+  await swPage.evaluate(async()=>{
+   const registration=await navigator.serviceWorker.ready;
+   const changed=new Promise((resolve,reject)=>{navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true});setTimeout(()=>reject(Error('No controllerchange')),12000)});
+   await registration.update();
+   await changed;
+  });
+  await swPage.waitForFunction(async version=>{
    const keys=await caches.keys();
-   return keys.some(k=>k.endsWith(version))&&!keys.some(k=>k.endsWith('previous'));
+   return navigator.serviceWorker.controller?.state==="activated"&&keys.some(k=>k.endsWith(version))&&!keys.some(k=>k.endsWith('previous'));
   },build);
-  await p.addInitScript(()=>{
+  await swPage.addInitScript(()=>{
    window.supabase={createClient:()=>({auth:{getUser:async()=>({data:{user:null}})}})};
   });
+  async function checkGate(){
+   console.log('entry state',await swPage.evaluate(()=>({
+    build:document.querySelector('meta[name=island-build]')?.content,
+    source:!!window.IslandSync,
+    tabs:document.querySelectorAll('.up-nav [data-up]').length,
+    oldTabs:document.querySelectorAll('.tabbar').length,
+    status:document.querySelector('dialog[open] [role=status]')?.textContent,
+    worker:navigator.serviceWorker.controller?.state
+   })));
+   await swPage.locator('dialog[open] input[type=password]').waitFor();
+   assert.equal(await swPage.locator('.tabbar').count(),0);
+  }
+  await swPage.goto(base+'parent.html');
+  await checkGate();
   broken=true;
-  await p.goto(base+'parent.html');
-  await p.locator('dialog[open] input[type=password]').waitFor();
-  assert.equal(await p.locator('.tabbar').count(),0);
+  await swPage.goto(base+'parent.html?v=stale');
+  await checkGate();
   broken=false;
   await ctx.setOffline(true);
   for(const entry of ['parent','child']){
-   await p.goto(base+entry+'.html',{waitUntil:'domcontentloaded'});
-   await p.locator('dialog[open] input[type=password]').waitFor();
-   assert.equal(await p.locator('.tabbar').count(),0);
-   assert.equal(await p.locator('meta[name=island-build]').getAttribute('content'),build);
-   assert.equal(await p.evaluate(()=>localStorage.getItem('pending-test')),'keep');
+   await swPage.goto(base+entry+'.html',{waitUntil:'domcontentloaded'});
+   await checkGate();
+   assert.equal(await swPage.locator('meta[name=island-build]').getAttribute('content'),build);
+   assert.equal(await swPage.evaluate(()=>localStorage.getItem('pending-test')),'keep');
   }
   console.log('PASS failed sync script stays locked, worker upgrade, stale response, offline entry and local storage preservation');
  } finally {
