@@ -1,10 +1,10 @@
 {
-  "name": "作业岛 · 小岛成长整合体验",
-  "short_name": "作业岛 Demo",
+  "name": "开心岛",
+  "short_name": "开心岛",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#fff9eb",
-  "theme_color": "#2ab3f4",
+  "theme_color": "#4cace1",
   "icons": [
     {
       "src": "assets/characters/logo_house.png",

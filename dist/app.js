@@ -13,22 +13,6 @@ window.addEventListener('unhandledrejection', e => {
     window.__ISLAND_ERRORS__.push('[promise] ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
 });
 
-// ---- 资源版本自检 ----
-// 手机浏览器容易把 HTML / JS 缓存成不同版本，导致页面"看起来更新了但功能是旧的"
-// （典型症状：展示墙没渲染出格子，只剩一条木纹底）。
-// 这里在页面刚打开时对比版本号，不一致就自动拉一次最新页面；每个版本只重试一次，不会循环刷新。
-const BUILD_VERSION = '20261018-demo-integrated';
-(function checkBuildVersion() {
-    try {
-        const htmlVer = window.__ISLAND_BUILD__;
-        if (!htmlVer || htmlVer === BUILD_VERSION) return;
-        const key = 'island_reload_' + htmlVer + '_' + BUILD_VERSION;
-        if (sessionStorage.getItem(key)) return;
-        sessionStorage.setItem(key, '1');
-        location.reload();
-    } catch (e) { /* 隐私模式下 sessionStorage 不可用时忽略 */ }
-})();
-
 const STORAGE_KEY = 'homework_island_integrated_demo_v2';
 function activeStorageKey() {
     try { return typeof DEMO_KEY !== 'undefined' && DEMO_KEY ? DEMO_KEY : STORAGE_KEY; }
@@ -491,7 +475,6 @@ function gotoChildView(view) {
     if (!$('child-points')) return;
     showView(view);
     const tab = CHILD_TAB_OF_VIEW[view] || 'home';
-    document.querySelectorAll('.tabbar .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     try {
         const data = getData();
         // 首页也要重绘：完成作业后切回首页，列表不能还是旧的
@@ -516,7 +499,6 @@ function gotoChildView(view) {
 function gotoParentView(view) {
     if (!$('p-total')) return;
     showView(view);
-    document.querySelectorAll('.tabbar .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === view));
     try {
         const data = getData();
         if (view === 'home')     renderParent();
@@ -534,28 +516,6 @@ function gotoParentView(view) {
 function setText(id, value) {
     const el = $(id);
     if (el) el.textContent = value;
-}
-
-// ================= 底部导航 =================
-// 底栏的 tab 是 <span>（为了做动森那种木牌质感，没用 <button>），
-// 所以不会自带点击行为 —— 必须在这里显式绑定，否则点了完全没反应。
-function initTabbar() {
-    const isParent = document.body.getAttribute('data-mode') === 'parent';
-    document.querySelectorAll('.tabbar .tab').forEach(el => {
-        const tab = el.dataset.tab;
-        if (!tab) return;
-        if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
-        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
-
-        const go = () => {
-            if (isParent) gotoParentView(tab);
-            else gotoChildView(tab);
-        };
-        el.addEventListener('click', go);
-        el.addEventListener('keydown', e => {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
-        });
-    });
 }
 
 // 科目 → 图标 / 配色
@@ -1245,8 +1205,7 @@ function renderParent() {
 // 顶部铃铛与底栏角标：不管当前在哪个页面都要显示“有几项待确认”
 function updateReviewBadge(data) {
     const openCount = data.homework.filter(h => isTaskToday(h) && !h.done).length;
-    const badge = $('tab-review-badge'), dot = $('review-dot');
-    if (badge) { badge.hidden = !openCount; badge.textContent = openCount; }
+    const dot = $('review-dot');
     if (dot) dot.hidden = !openCount;
 }
 
@@ -4813,37 +4772,10 @@ document.addEventListener('DOMContentLoaded', () => {
         deadlineInput.value = iso;
     }
 
-    // 根据页面自动进入对应模式并首次渲染（只渲染一次，switchMode 内部不再重复调用）
-    if (bodyMode === 'child') {
-        currentMode = 'child';
-        generateRecurringTasks();
-        // The upgraded page will render once in its own DOMContentLoaded handler.
-        // Do not build every legacy tab (charts, inventory, calendar) first.
-        if (!window.__ISLAND_UPGRADE_LOADED__) renderChild();
-        startIslandEvents();
-    } else if (bodyMode === 'parent') {
-        currentMode = 'parent';
-        generateRecurringTasks();
-        renderParent();
-    }
+    // One router owns both entries. Never render the retired home as a fallback.
+    if (!window.__ISLAND_UPGRADE_LOADED__ || typeof ISLAND_PREVIEW === 'undefined') return;
+    if (!ISLAND_PREVIEW && !window.IslandSync?.isProduction) return;
+    currentMode = bodyMode;
+    generateRecurringTasks();
 
-    // 底部导航绑事件（tab 是 span，不绑就没有点击行为）
-    initTabbar();
-
-    // 支持 ?view=xxx 直接定位到某个页面（分享 / 调试用）
-    const want = new URLSearchParams(location.search).get('view');
-    if (want) {
-        if (bodyMode === 'child') gotoChildView(want === 'mates' ? 'home' : want);
-        else if (bodyMode === 'parent') gotoParentView(want === 'publish' ? 'home' : want);
-        if (want === 'mates') openMatePicker();
-        if (want === 'publish') openPublishSheet('manual');
-    } else if (bodyMode === 'child') {
-        gotoChildView('home');
-    }
-
-    // 启动家庭同步：本地先渲染，云端数据更新后自动覆盖并刷新
-    if (typeof IslandSync !== 'undefined') {
-        IslandSync.start({ onRemoteUpdate: refreshCurrentView });
-    }
 });
-

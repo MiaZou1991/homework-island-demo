@@ -10,7 +10,7 @@ const version = /journal\.css\?v=([\d-]+)/.exec(build('child.html').toString())[
 async function verifyFiles(browser) {
  const api = await browser.newContext({serviceWorkers:'block'});
  try {
-  for (const name of ['child.html','parent.html','upgrade.js','app.js','journal.css','island-sw.js','our-island.html','our-island.css']) {
+  for (const name of ['child.html','parent.html','manifest.json','upgrade.js','app.js','journal.css','island-sw.js','our-island.html','our-island.css']) {
    const path = name + (/\.(js|css)$/.test(name) && name!=='island-sw.js' ? '?v='+version : '');
    const expected = build(name);
    const deadline = Date.now()+(live?150000:10000);
@@ -101,6 +101,7 @@ async function check(browser,width,height){
  const browser=await chromium.launch({channel:'chrome'});
  try{
   await verifyFiles(browser);
+  if(!live)await require('./entry-cleanup.cjs')(browser);
   await require('./planner.cjs')(browser,base,true);
   for(const [width,height] of [[390,844],[320,640],[375,812],[430,932],[1280,900]])await check(browser,width,height);
  } finally {await browser.close()}
