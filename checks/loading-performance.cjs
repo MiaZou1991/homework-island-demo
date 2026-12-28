@@ -14,7 +14,9 @@ const upgrade = load('dist/upgrade.js');
 const core = load('dist/demo-core.js');
 const css = fs.readFileSync(path.join(built, 'child-dialogs.css'), 'utf8');
 
-assert.match(app, /if \(!window\.__ISLAND_UPGRADE_LOADED__\) renderChild\(\)/);
+assert.doesNotMatch(app, /initTabbar\(/);
+assert.match(app, /if \(!window\.__ISLAND_UPGRADE_LOADED__/);
+assert.doesNotMatch(childHTML, /class="tabbar"/);
 assert.match(app, /island-family-data-updated/);
 assert.match(upgrade, /window\.__ISLAND_UPGRADE_LOADED__=true/);
 assert.match(upgrade, /window\.addEventListener\('island-family-data-updated'/);

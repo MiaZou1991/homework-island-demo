@@ -1,8 +1,6 @@
 /* Presentation and growth layer on the exported application's real domain functions. */
 (()=>{
 const mode=document.body.dataset.mode,child=mode==='child';
-// Set before DOMContentLoaded so app.js can skip building the hidden legacy UI.
-window.__ISLAND_UPGRADE_LOADED__=true;
 const calendarPreview=child&&new URLSearchParams(location.search).get('view')==='calendar';
 const ui={route:calendarPreview?'plan':'today',date:todayStr(),range:child?(calendarPreview&&new URLSearchParams(location.search).get('calendarView')==='month'?'month':'day'):'week',planType:'all',familyMember:'all',project:'garden',roomEdit:false,selectedItem:'shell',remove:false,active:null,showDone:false,legacy:null};
 const projects=[{id:'garden',name:'小岛花园',cost:20,desc:'在家门前种一片花，留一张可以歇脚的长椅。'},{id:'dock',name:'海边码头',cost:30,desc:'顺着石板路走到海边，给小船留一个停靠的地方。'},{id:'library',name:'森林书屋',cost:40,desc:'在树林里，建一间属于所有伙伴的阅读小屋。'}];
@@ -20,7 +18,6 @@ function buddy(d,cls='up-buddy'){const b=companion(d);return b.src?`<img class="
 function sceneBuddy(d,kind){return `<span class="up-scene-buddy ${kind}" aria-hidden="true">${buddy(d,'up-scene-character')}</span>`;}
 function companionStrip(d){const b=companion(d);return `<div class="up-companion-strip">${buddy(d)}<div><b>${e(b.name)}陪我写作业</b><small>${e(b.line)}</small></div>${button('更换伙伴','mate-picker','up-link','aria-label="选择陪写伙伴"')}</div>`;}
 function matePicker(task=null){if(child){childMatePicker(task);return;}ui.mateReturnTask=task;modal(`<div class="up-eyebrow">一起写作业的小岛伙伴</div><h1>今天想和谁一起？</h1><p class="up-muted">认识新伙伴后，就可以邀请它陪你完成今天的任务，不需要积分。</p>${mateCards(data(),true)}`);}
-function earnedPreview(d,h){return Number(h.points)||0;}
 function dayItems(d,day=ui.date){return buildDayTimeline(d,new Date(day+'T12:00:00')).items;}
 /* School imports are dated events. Only group them for display. Keep the
    original key, detail view, checklist, permissions and editing scope. */
@@ -33,12 +30,6 @@ function stage(d){return projects.filter(p=>d.demoGrowth.buildings.includes(p.id
 function scene(d,cls=''){return `<img class="up-scene-image ${cls}" src="assets/island-stage-${stage(d)}.png" alt="${stage(d)===0?'等待建设的海岛':`已完成 ${stage(d)} 处建设的海岛`}" fetchpriority="${ui.route==='island'?'high':'auto'}" loading="lazy" decoding="async">`;}
 function dateLabel(day){const dt=new Date(day+'T12:00:00');return `${dt.getMonth()+1} 月 ${dt.getDate()} 日 · ${['周日','周一','周二','周三','周四','周五','周六'][dt.getDay()]}`;}
 function row(it){let title,sub,icon,tag='',act;if(it.kind==='homework'){let h=it.hw;title=h.content;sub=h.subject+(h.duration?' · 预计 '+h.duration+' 分钟':'');icon=(h.subject||'作').slice(0,1);tag=h.pendingApproval?'待确认':it.done?'已完成':'待完成';act='task';}else if(it.kind==='class'){title=it.cls.name;sub=(it.cls.start||'')+' · '+(it.cls.place||'固定课程');icon='课';act='class';tag='课程提醒';}else{title=it.ev.title;sub=(it.ev.start||'时间自定')+' · '+(it.ev.owner==='child'?'自己安排的':'家长安排');icon='自';act='event';tag='日程提醒';}return `<button type="button" class="up-row ${it.done?'is-done':''}" data-up="${act}" data-id="${attr(it.id)}"><span class="up-subject">${child?(it.kind==='homework'?(hdSubject(it.hw.subject)||todayIcon('homework')):todayIcon(it.kind==='class'?'course':'calendar')):e(icon)}</span><span class="up-row-main"><b>${e(title)}</b><small>${e(sub)}</small></span><span class="up-row-state">${e(tag)}</span><span class="up-chevron">›</span></button>`;}
-function dailyCard(d){
- const entry=d.journalEntries.find(x=>x.date===todayStr()),mood=DemoCore.journalMoods.find(m=>m.id===entry?.mood),b=companion(d);
- const speech=entry?'带着今天的心情，一起完成下一件事吧！':'我来陪你写作业啦，先给今天选一个心情吧！';
- const moodNote=entry?entry.text||mood?.name||'已经留下今天的小记号':'给今天留点小记忆';
- return `<section class="up-postcard" aria-label="今天的心情与陪写伙伴"><div class="up-postcard-title">来自小岛的今日来信 <span aria-hidden="true">✉</span></div><div class="up-postcard-message">${buddy(d,'up-postcard-buddy')}<div class="up-postcard-note"><b>${e(b.name)}说：</b><p>${speech}</p></div></div><div class="up-postcard-actions"><div class="up-postcard-action mood"><button type="button" class="up-postcard-main" data-up="journal-edit"><b>${mood?.emoji||'😊'} ${entry?'我的今日心情':'记下心情'}</b><small>${e(moodNote)}</small></button>${button('以前的小记录 ›','journal','up-postcard-history')}</div><button type="button" class="up-postcard-action mate" data-up="mate-picker" aria-label="更换陪写伙伴"><b>🐾 更换伙伴</b><small>${e(b.name)}陪我写作业 ›</small></button></div></section>`;
-}
 function moodFace(id){
  const allowed=['happy','calm','excited','tired','sad','angry'];
  return `<img class="island-mood-face" src="assets/hd/moods/${allowed.includes(id)?id:'happy'}.svg" alt="" aria-hidden="true" decoding="async">`;
@@ -145,14 +136,11 @@ function hdToday(d){
 }
 function today(d){
  if(child)return hdToday(d);
- const items=dayItems(d,todayStr()),done=items.filter(x=>x.done),open=items.filter(x=>!x.done),next=items.find(x=>x.kind==='homework'&&!x.done&&!x.hw.pendingApproval),unread=(d.homework||[]).find(h=>h.rewardUnseen&&h.done);
+ const items=dayItems(d,todayStr()),done=items.filter(x=>x.done),open=items.filter(x=>!x.done);
  const date=`<div class="up-eyebrow up-child-date">${dateLabel(todayStr())}</div>`;
- const head=`<h1>${child?'慢慢来，一件一件做。':'今天，一起轻松一点。'}</h1><p class="up-muted">${child?'今天已完成':(d.kidName||'孩子')+'的今日进度 · 已完成'} ${done.length} / ${items.length} 件</p>${unread&&child?button('✦ 家长确认了作业，看看这次收获 ›','receipt','up-notice',`data-id="${attr(unread.id)}"`):''}<div class="up-progress" aria-label="已完成 ${done.length} 件，共 ${items.length} 件">${items.map((_,i)=>`<i class="${i<done.length?'filled':''}"></i>`).join('')}</div>`;
-  if(!child)return parentToday(d,date+head,open,done);
- const homework=`${next?`<div class="up-focus"><div class="up-focus-label">${image('sprout')} 接下来做</div><h2>${e(next.hw.content)}</h2><p>${e(next.hw.subject)} · ${next.hw.duration||20} 分钟左右 · +${earnedPreview(d,next.hw)} 积分</p>${button((ui.active===next.id?'继续这件事':'开始这件事')+' <span>→</span>','task','up-primary',`data-id="${attr(next.id)}"`)}</div>`:`<div class="up-focus up-focus-clear"><h2>${open.some(x=>x.hw?.pendingApproval)?'作业已提交，等家长看一看。':items.length?'今天的努力，已经留下了。':'今天还没有安排。'}</h2><p>${items.length?'留一点时间给自己，也去看看小岛吧。':'可以给自己安排一件喜欢的事。'}</p></div>`}${section('今天剩下的事',button('查看计划 ›','plan','up-link'))}${open.filter(x=>x.id!==next?.id).map(row).join('')||'<p class="up-empty-line">暂时没有其他待办。</p>'}${done.length?`<details class="up-done"><summary>已完成 ${done.length} 件</summary>${done.map(row).join('')}</details>`:''}${button('＋ 添加自己想做的事','add-menu','up-add')}`;
- return `${date}${dailyCard(d)}<div class="up-child-progress">${head}</div><section class="up-homework-zone">${section('作业区')}${homework}</section>`;
+ const head=`<h1>今天，一起轻松一点。</h1><p class="up-muted">${e(d.kidName||'孩子')}的今日进度 · 已完成 ${done.length} / ${items.length} 件</p><div class="up-progress" aria-label="已完成 ${done.length} 件，共 ${items.length} 件">${items.map((_,i)=>`<i class="${i<done.length?'filled':''}"></i>`).join('')}</div>`;
+ return parentToday(d,date+head,open,done);
 }
-function fishingBuddy(d){const ids=['bear','rabbit','fox','cat','dog','panda','owl','squirrel','lion','unicorn'],current=cast[companion(d).emoji]?.[0],index=ids.indexOf(current);return index<0?buddy(d,'cp-buddy-art'):`<span class="cp-fishing-art" style="--fishing-index:${index%5};--fishing-sheet:url('assets/hd/family-calendar/fishing/companions-${index<5?'a':'b'}.png')" role="img" aria-label="${attr(companion(d).name)}在钓鱼"></span>`;}
 function childPlan(d){
  const anchor=new Date(ui.date+'T12:00:00'),month=ui.range==='month',today=todayStr(),y=anchor.getFullYear(),m=anchor.getMonth();
  const start=new Date(y,m,1);start.setDate(start.getDate()-((start.getDay()+6)%7));
@@ -431,16 +419,18 @@ document.addEventListener('input',ev=>{if(ev.target.id==='up-journal-text'){ui.j
 window.addEventListener('island-sync-state',()=>{if(!ready)return;if(ui.route==='family-settings'&&!ui.legacy)updateFamilySync();if(ui.route==='family'&&child&&!ui.legacy)render();if(ui.route==='cloud'&&!ui.legacy)render();if(ui.legacy==='settings'&&!child)renderParentSettings(data());});
 window.addEventListener('island-family-data-updated',()=>{if(!ready)return;if(ui.legacy)legacy(ui.legacy,true);else render();});
 document.addEventListener('change',ev=>{if(ev.target.id==='up-review-toggle'){const d=data(),h=d.homework.find(x=>x.id===ev.target.dataset.id);if(h){h.requireReview=ev.target.checked;saveData(d);}}});
+window.__ISLAND_UPGRADE_LOADED__=true;
 document.addEventListener('DOMContentLoaded',()=>{
+if(!ISLAND_PREVIEW&&!window.IslandSync?.isProduction)return;
 document.querySelector('.topbar').hidden=true;document.querySelector('.sky')?.remove();const phone=document.querySelector('.phone');header=document.createElement('header');header.className='up-chrome';header.innerHTML=`<a class="up-brand" href="index.html"><img src="assets/brand/kaixin-logo-final.webp" alt="开心岛"></a><span class="up-header-points"></span><a class="up-mode-switch" href="${child?'parent':'child'}.html?v=20261019r" aria-label="切换到${child?'家长':'孩子'}端">${child?'家长端':'孩子端'} ↗</a>`;phone.prepend(header);
 root=document.createElement('section');root.id='upgrade-root';root.className='view on up-main';root.dataset.view='upgrade';document.querySelector('.stage').prepend(root);
 
 if(ISLAND_PREVIEW){header.querySelector('.up-brand').href='child.html?preview=1';header.querySelector('.up-mode-switch').href=(child?'parent':'child')+'.html?preview=1';}
-nav=document.createElement('nav');nav.className='up-nav';nav.setAttribute('aria-label','主要页面');document.querySelector('.tabbar').replaceWith(nav);ready=true;
-const view=new URLSearchParams(location.search).get('view');if(view==='report'){ui.route=child?'island':'family';navigate('report');}else if(view==='settings')navigate('family');else if(view&&['shop','achieve','review','reward','classes'].includes(view)){ui.route=child?'island':'family';legacy(view);}else if(view==='calendar')navigate('plan');else if(view==='mates'){ui.route='island';navigate('mates');}else if(view==='publish'){navigate('today');openPublishSheet('manual');}else navigate('today');
-requestAnimationFrame(()=>window.dispatchEvent(new Event('island-ready')));
+nav=phone.querySelector('.up-nav');ready=true;
+const view=new URLSearchParams(location.search).get('view');if(view==='report'){ui.route=child?'island':'family';navigate('report');}else if(view==='settings')navigate('family');else if(view&&(child?['shop','achieve']:['review','reward','classes']).includes(view)){navigate(child?'island':'family');legacy(view);}else if(view==='calendar')navigate('plan');else if(view==='mates'){ui.route='island';navigate('mates');}else if(view==='publish'){navigate('today');openPublishSheet('manual');}else navigate('today');
+if(ISLAND_PREVIEW)requestAnimationFrame(()=>window.dispatchEvent(new Event('island-ready')));
+else window.IslandSync.start();
 const warmDialogs=()=>['panel','plaque','button-primary'].forEach(name=>{const img=new Image();img.src='assets/hd/dialogs-v3/'+name+'.webp';});
 if(window.requestIdleCallback)requestIdleCallback(warmDialogs,{timeout:2000});else setTimeout(warmDialogs,1000);
 });
 })();
-
